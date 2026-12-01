@@ -343,6 +343,9 @@ private const val MEDIA_PROGRESS_HEIGHT_DP = 4
  */
 private const val MEDIA_PROGRESS_GAP_DP = 6
 
+/** Alpha applied to the progress bar's colour to derive its track, so one picked colour drives both. */
+private const val MEDIA_PROGRESS_TRACK_ALPHA = 0.3f
+
 /**
  * Extra height added to the expanded music tile when it shows the progress bar: the bar itself, its
  * own gap on each side, plus the spacing above it. Reserved separately from [expandedActionsExtraDp]
@@ -4055,11 +4058,15 @@ private fun MediaExpandedContent(
                 like?.let { LikeButton(it) }
             }
 
-            event.media?.takeIf { it.showProgress }?.let {
+            event.media?.takeIf { it.showProgress }?.let { media ->
+                val eventColor = event.primaryColor()
+                val progressColor = media.progressColor
+                    ?.resolve(appColor = eventColor, adaptiveColor = eventColor)
+                    ?: MaterialTheme.colorScheme.primary
                 // The column's own row spacing alone leaves the bar crowded between the artwork row
                 // above and the transport controls below, so it gets a gap of its own on each side.
                 Box(modifier = Modifier.padding(vertical = MEDIA_PROGRESS_GAP_DP.dp)) {
-                    MediaProgressBar(progress = nowPlaying?.progress)
+                    MediaProgressBar(progress = nowPlaying?.progress, color = progressColor)
                 }
             }
 
@@ -4122,9 +4129,8 @@ private const val LIKE_ICON_SIZE_DP = 22
  * (a live stream) gets the indeterminate bar instead, matching the notification tile's.
  */
 @Composable
-private fun MediaProgressBar(progress: MediaProgress?) {
-    val color = MaterialTheme.colorScheme.primary
-    val trackColor = MaterialTheme.colorScheme.primaryContainer
+private fun MediaProgressBar(progress: MediaProgress?, color: Color) {
+    val trackColor = color.copy(alpha = MEDIA_PROGRESS_TRACK_ALPHA)
 
     if (progress?.durationMs == null) {
         LinearProgressIndicator(
@@ -4156,6 +4162,8 @@ private fun MediaProgressBar(progress: MediaProgress?) {
         trackColor = trackColor,
         isWavy = progress.speed != 0f,
         animated = false,
+ *
+ * @param color Colour of the filled bar; the track is the same colour at [MEDIA_PROGRESS_TRACK_ALPHA].
     )
 //    LinearProgressIndicator(
 //        progress = { fraction },

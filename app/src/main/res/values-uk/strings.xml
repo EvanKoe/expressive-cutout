@@ -307,6 +307,7 @@
     <string name="content_colors_app_name">Колір назви застосунку</string>
     <string name="content_colors_timestamp">Колір часу</string>
     <string name="content_colors_title_text">Колір заголовка</string>
+    <string name="content_colors_progress_bar">Колір індикатора прогресу</string>
     <string name="content_colors_default">Стандартний (власний колір сповіщення)</string>
     <string name="content_colors_preview_app_name">Назва застосунку</string>
     <string name="content_colors_preview_title">Заголовок сповіщення</string>
@@ -769,6 +770,7 @@
     <string name="music_right_button_desc">Показувати одну кнопку відтворення праворуч від звичайного вирізу</string>
     <string name="music_progress_title">Показувати прогрес</string>
     <string name="music_progress_description">Показувати смугу прогресу відтворення під кнопками керування</string>
+    <string name="music_progress_color_default">Стандартний (колір теми)</string>
     <string name="behaviour_dismissNotifs_title">Не пускати сповіщення до шторки</string>
     <string name="behaviour_dismissNotifs_desc">Ховати нові сповіщення зі шторки, поки їх показує острів. Якщо проігнорувати сповіщення, воно потрапить до шторки, коли острів згасне, тож нічого не буде втрачено</string>
     <string name="behaviour_displayWhileDnd_title">Показувати в режимі «Не турбувати»</string>

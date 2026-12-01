@@ -1261,6 +1261,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         musicTilePreferences.setMiniPlayer(enabled)
     }
 
+    fun setMusicProgressColor(color: CutoutColor?) = viewModelScope.launch {
+        musicTilePreferences.setProgressColor(color)
+    }
+
     fun setMusicRightButton(enabled: Boolean) = viewModelScope.launch {
         musicTilePreferences.setRightButton(enabled)
     }

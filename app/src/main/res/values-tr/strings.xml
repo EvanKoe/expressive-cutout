@@ -273,6 +273,7 @@
     <string name="content_colors_app_name">Uygulama adı rengi</string>
     <string name="content_colors_timestamp">Zaman damgası rengi</string>
     <string name="content_colors_title_text">Başlık rengi</string>
+    <string name="content_colors_progress_bar">İlerleme çubuğu rengi</string>
     <string name="content_colors_default">Varsayılan (bildirimin kendi rengi)</string>
     <string name="content_colors_preview_app_name">Uygulama adı</string>
     <string name="content_colors_preview_title">Bildirim başlığı</string>
@@ -701,6 +702,7 @@
     <string name="bgColor_oled_desc">OLED ekranlarda daha az tüketim için saf siyah kullan</string>
     <string name="music_progress_title">İlerlemeyi göster</string>
     <string name="music_progress_description">Kontrollerin altında bir oynatma ilerleme çubuğu göster</string>
+    <string name="music_progress_color_default">Varsayılan (tema rengi)</string>
     <string name="behaviour_dismissNotifs_title">Bildirimleri çekmecenin dışında tut</string>
     <string name="behaviour_dismissNotifs_desc">Ada yeni bildirimleri gösterirken onları bildirim çekmecesinden gizler. Birini görmezden gelirseniz ada kaybolduğunda çekmeceye geçer, böylece hiçbir şey kaybolmaz</string>
     <string name="behaviour_displayWhileDnd_title">Rahatsız Etmeyin modundayken göster</string>
