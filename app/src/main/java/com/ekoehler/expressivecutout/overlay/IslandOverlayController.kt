@@ -17,6 +17,7 @@ import android.graphics.Region
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.telecom.TelecomManager
 import android.util.Log
 import android.view.Gravity
@@ -37,6 +38,7 @@ import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.ekoehler.expressivecutout.R
+import com.ekoehler.expressivecutout.core.ActiveNavigationBus
 import com.ekoehler.expressivecutout.core.CenterShortcutExecutor
 import com.ekoehler.expressivecutout.core.CutoutMetrics
 import com.ekoehler.expressivecutout.core.CutoutSignal
@@ -55,6 +57,7 @@ import com.ekoehler.expressivecutout.core.stateFamily
 import com.ekoehler.expressivecutout.data.AppPreferences
 import com.ekoehler.expressivecutout.data.AppearancePreferences
 import com.ekoehler.expressivecutout.data.AppearanceSettings
+import com.ekoehler.expressivecutout.data.BehaviourMode
 import com.ekoehler.expressivecutout.data.BehaviourPreferences
 import com.ekoehler.expressivecutout.data.BehaviourSettings
 import com.ekoehler.expressivecutout.data.CenterShortcut
@@ -76,6 +79,7 @@ import com.ekoehler.expressivecutout.data.IconPreferences
 import com.ekoehler.expressivecutout.data.IconSource
 import com.ekoehler.expressivecutout.data.IslandDimensions
 import com.ekoehler.expressivecutout.data.IslandLayout
+import com.ekoehler.expressivecutout.data.IslandStyle
 import com.ekoehler.expressivecutout.data.bottomEarDp
 import com.ekoehler.expressivecutout.data.notchOverhangDp
 import com.ekoehler.expressivecutout.data.LayoutPreferences
@@ -228,6 +232,33 @@ class IslandOverlayController(private val context: Context) {
     private val satelliteEvent = MutableStateFlow<IslandEvent?>(null)
     private var satelliteDismissJob: Job? = null
     private var satelliteSystemEventType: SystemEventType? = null
+
+    /**
+     * Ordered multi-activity carousel stack used when [IslandStyle.SAMSUNG_NOW_BAR] is active.
+     * Drives the concentric left/right side arcs and horizontal swipe switching between live activities.
+     */
+    private val samsungStack = MutableStateFlow(SamsungStackState())
+    private val samsungExpiryJobs = mutableMapOf<String, Job>()
+    private val isSamsungStyle: Boolean
+        get() = appearanceState.value.islandStyle == IslandStyle.SAMSUNG_NOW_BAR
+
+    /**
+     * Apple Dynamic Island engine state (DYNAMIC_ISLAND_SPEC), strictly mutually exclusive with
+     * Legacy behaviour: active iff [BehaviourSettings.behaviourMode] == [BehaviourMode.APPLE_DYNAMIC_ISLAND].
+     */
+    private val isAppleMode: Boolean
+        get() = behaviourState.value.behaviourMode == BehaviourMode.APPLE_DYNAMIC_ISLAND
+    private var appleState = AppleIslandState()
+    private var appleTickJob: Job? = null
+    private var appleRevisionCounter: Long = 0L
+    private var appleSessionCounter: Long = 0L
+    private val appleActiveIds = mutableMapOf<String, String>() // slotKey -> current live activity id
+    private var appleCarouselOffset: Int = 0
+
+    /** Live navigation state (Amap driving/walking/cycling & standard CATEGORY_NAVIGATION). */
+    private var navigationActive = false
+    private var lastNavigationEvent: IslandEvent? = null
+    private var navigationAppHidden = false
 
     /**
      * When the pill's / bubble's auto-dismiss is due, or null while that slot is pinned (a live
@@ -423,6 +454,7 @@ class IslandOverlayController(private val context: Context) {
         observeForegroundApp()
         observeOnCall()
         observeRunningTimer()
+        observeActiveNavigation()
         observePreviewPin()
         observeSignals()
         observeVisibility()
@@ -435,6 +467,8 @@ class IslandOverlayController(private val context: Context) {
      */
     fun stop() {
         satelliteDismissJob?.cancel()
+        appleTickJob?.cancel()
+        clearSamsungStack()
         // The island is going away with a pill still up, so nothing is left to mirror the
         // notification it was standing in for — hand it back to the panel before the collector that
         // would normally notice dies with the scope.
@@ -488,7 +522,11 @@ class IslandOverlayController(private val context: Context) {
             shouldHide && !overlayHidden -> {
                 overlayHidden = true
                 dismissJob?.cancel()
+                appleTickJob?.cancel()
                 windowResizeJob?.cancel()
+                if (isAppleMode) {
+                    appleState = appleState.copy(hidden = true, expandedId = null)
+                }
                 if (currentEvent.value != null) {
                     savedEventBeforeHide = currentEvent.value
                 }
@@ -559,6 +597,11 @@ class IslandOverlayController(private val context: Context) {
                 expanded = false
                 currentEvent.value = lastCallEvent
             }
+            navigationActive && !navigationAppHidden && behaviourState.value.amapNavigationEnabled && lastNavigationEvent != null -> {
+                dismissJob?.cancel()
+                expanded = false
+                currentEvent.value = lastNavigationEvent
+            }
             musicPlaying && lastMusicEvent != null && !playerAppHidden -> {
                 dismissJob?.cancel()
                 currentEvent.value = lastMusicEvent
@@ -589,6 +632,14 @@ class IslandOverlayController(private val context: Context) {
                 syncWindowSize()
                 scheduleDismiss()
             }
+        }
+        if (isAppleMode && !previewPinned) {
+            enterAppleBehaviourMode()
+            return
+        }
+        if (isSamsungStyle && !previewPinned) {
+            seedSamsungStack()
+            syncWindowSize()
         }
     }
 
@@ -711,6 +762,7 @@ class IslandOverlayController(private val context: Context) {
                 val collapse by collapseTrigger.collectAsStateWithLifecycle()
                 val event by currentEvent.collectAsStateWithLifecycle()
                 val satellite by satelliteEvent.collectAsStateWithLifecycle()
+                val stack by samsungStack.collectAsStateWithLifecycle()
                 val layout by layoutState.collectAsStateWithLifecycle()
                 val forced by forcedExpanded.collectAsStateWithLifecycle()
                 val behaviour by behaviourState.collectAsStateWithLifecycle()
@@ -802,6 +854,11 @@ class IslandOverlayController(private val context: Context) {
                             satellite = satellite,
                             satellitePosition = behaviour.satellitePosition,
                             onSatelliteClick = ::onSatellitePromote,
+                            samsungHasLeftArc = !previewPinned && appearance.islandStyle == IslandStyle.SAMSUNG_NOW_BAR && stack.hasLeftArc,
+                            samsungHasRightArc = !previewPinned && appearance.islandStyle == IslandStyle.SAMSUNG_NOW_BAR && stack.hasRightArc,
+                            onSamsungCycle = ::onSamsungStackStep,
+                            appleBehaviourMode = behaviour.behaviourMode == BehaviourMode.APPLE_DYNAMIC_ISLAND,
+                            appleLongPressMs = behaviour.appleLongPressMs,
                             onEmptyClick = ::onEmptyClick,
                             onCenterShortcut = ::onCenterShortcut,
                             onExpandedChange = ::onExpandedChanged,
@@ -845,8 +902,24 @@ class IslandOverlayController(private val context: Context) {
      * effect at once rather than at the next lock.
      */
     private fun observeBehaviour() = scope.launch {
-        behaviourPreferences.settings.collect {
-            behaviourState.value = it
+        behaviourPreferences.settings.collect { next ->
+            val previousMode = behaviourState.value.behaviourMode
+            behaviourState.value = next
+            appleState = appleState.copy(
+                config = appleState.config.copy(
+                    longPressExpandMs = next.appleLongPressMs.toLong(),
+                    primaryDebounceMs = next.applePrimaryDebounceMs.toLong(),
+                ),
+            )
+            // Strict mutual exclusion between Legacy behaviour and Apple Dynamic Island behaviour.
+            if (previousMode != next.behaviourMode) {
+                if (next.behaviourMode == BehaviourMode.APPLE_DYNAMIC_ISLAND) {
+                    enterAppleBehaviourMode()
+                } else {
+                    exitAppleBehaviourMode()
+                }
+            }
+            applyNavigationAppVisibility()
             // Toggling "hide on lockscreen" (or first load while already locked) must take effect now.
             applyLockVisibility()
         }
@@ -857,8 +930,19 @@ class IslandOverlayController(private val context: Context) {
      * the expanded window's size.
      */
     private fun observeAppearance() = scope.launch {
-        appearancePreferences.settings.collect {
-            appearanceState.value = it
+        appearancePreferences.settings.collect { next ->
+            val previousStyle = appearanceState.value.islandStyle
+            appearanceState.value = next
+            if (previousStyle != next.islandStyle) {
+                if (isAppleMode) {
+                    if (!previewPinned && !overlayHidden) applyAppleViewModel(collapse = false)
+                } else if (next.islandStyle == IslandStyle.SAMSUNG_NOW_BAR) {
+                    seedSamsungStack()
+                    clearSatellite()
+                } else {
+                    clearSamsungStack()
+                }
+            }
             // The action-button height feeds the expanded window's extra room; keep them in step.
             syncWindowSize()
         }
@@ -919,6 +1003,10 @@ class IslandOverlayController(private val context: Context) {
         persistentEvent = null
         persistentType = null
         if (savedEventBeforeHide?.id == ended.id) savedEventBeforeHide = null
+        if (isSamsungStyle) {
+            removeSamsungSlot(SLOT_PERSISTENT)
+            return
+        }
         val inPill = currentEvent.value?.id == ended.id
         val inBubble = !inPill && satelliteEvent.value?.id == ended.id
         val slotType = if (inPill) currentSystemEventType else satelliteSystemEventType
@@ -1053,6 +1141,15 @@ class IslandOverlayController(private val context: Context) {
             normalOnly = previous.normalOnly,
         )
         lastMusicEvent = refreshed
+        if (isAppleMode && musicPlaying && !playerAppHidden) {
+            upsertAppleLive(SLOT_MUSIC, AppleActivityKind.MEDIA, AppleActivityLifecycle.ACTIVE, refreshed)
+        } else if (isSamsungStyle && musicPlaying && !playerAppHidden) {
+            upsertSamsungEntry(
+                SamsungStackEntry(slotKey = SLOT_MUSIC, event = refreshed, deadlineMs = null),
+                focusNew = false,
+                focusUpdated = false,
+            )
+        }
         if (currentEvent.value?.media != null) {
             currentEvent.value = refreshed
             syncWindowSize()
@@ -1133,26 +1230,33 @@ class IslandOverlayController(private val context: Context) {
             musicPlaying = now?.isPlaying == true
             pruneSatellite()
             // Once the session ends there's nothing to return to.
-            if (now == null) lastMusicEvent = null
+            if (now == null) {
+                lastMusicEvent = null
+                if (isAppleMode) endAppleSlot(SLOT_MUSIC)
+            } else if (isAppleMode && lastMusicEvent != null && !shouldHideForPlayerApp()) {
+                // T18: Paused media lowers priority (60 -> 30) and playing raises it back to 60.
+                val lifecycle = if (musicPlaying) AppleActivityLifecycle.ACTIVE else AppleActivityLifecycle.PAUSED
+                upsertAppleLive(SLOT_MUSIC, AppleActivityKind.MEDIA, lifecycle, lastMusicEvent!!)
+            }
+            if (!isAppleMode && isSamsungStyle && !musicPlaying) {
+                removeSamsungSlot(SLOT_MUSIC)
+            }
             // Playback starting/stopping (or switching apps) can change whether the player is the
             // foreground app, so re-evaluate the "Visible in player app" hide.
             applyPlayerAppVisibility()
+            if (isAppleMode) return@collect
             // Only steer the music pill; leave notifications/system events to their own timers.
             if (previewPinned || currentEvent.value?.media == null) return@collect
             if (musicPlaying) dismissJob?.cancel() else scheduleDismiss()
         }
     }
 
-    /**
-     * Track the foreground app so the music cutout can hide while the playing app is open (the
-     * "Visible in player app" option). The package name arrives from the accessibility service's
-     * window-state-changed events; no window content is read.
-     */
     private fun observeForegroundApp() = scope.launch {
         ForegroundAppBus.packageName.collect { pkg ->
             foregroundPackage = pkg
             applyPlayerAppVisibility()
             applyPhoneAppVisibility()
+            applyNavigationAppVisibility()
         }
     }
 
@@ -1179,6 +1283,14 @@ class IslandOverlayController(private val context: Context) {
         if (shouldHideForPhoneApp()) {
             if (phoneAppHidden) return
             phoneAppHidden = true
+            if (isAppleMode) {
+                endAppleSlot(SLOT_CALL)
+                return
+            }
+            if (isSamsungStyle) {
+                removeSamsungSlot(SLOT_CALL)
+                return
+            }
             if (currentEvent.value?.call != null) {
                 dismissJob?.cancel()
                 forcedExpanded.value = null
@@ -1189,6 +1301,19 @@ class IslandOverlayController(private val context: Context) {
         } else {
             if (!phoneAppHidden) return
             phoneAppHidden = false
+            if (isAppleMode && callActive && lastCallEvent != null) {
+                upsertAppleLive(SLOT_CALL, AppleActivityKind.CALL, AppleActivityLifecycle.ACTIVE, lastCallEvent!!.copy(initiallyExpanded = false))
+                return
+            }
+            if (isSamsungStyle && callActive && lastCallEvent != null) {
+                val pill = lastCallEvent!!.copy(initiallyExpanded = false)
+                upsertSamsungEntry(
+                    SamsungStackEntry(slotKey = SLOT_CALL, event = pill, deadlineMs = null),
+                    focusNew = currentEvent.value == null,
+                )
+                if (currentEvent.value == null) syncActiveFromSamsungStack(collapse = true)
+                return
+            }
             if (currentEvent.value == null) {
                 callPillToReturnTo()?.let { pill ->
                     forcedExpanded.value = null
@@ -1224,6 +1349,14 @@ class IslandOverlayController(private val context: Context) {
         if (shouldHideForPlayerApp()) {
             if (playerAppHidden) return
             playerAppHidden = true
+            if (isAppleMode) {
+                endAppleSlot(SLOT_MUSIC)
+                return
+            }
+            if (isSamsungStyle) {
+                removeSamsungSlot(SLOT_MUSIC)
+                return
+            }
             if (currentEvent.value?.media != null) {
                 dismissJob?.cancel()
                 forcedExpanded.value = null
@@ -1234,6 +1367,19 @@ class IslandOverlayController(private val context: Context) {
         } else {
             if (!playerAppHidden) return
             playerAppHidden = false
+            if (isAppleMode && musicPlaying && lastMusicEvent != null) {
+                upsertAppleLive(SLOT_MUSIC, AppleActivityKind.MEDIA, AppleActivityLifecycle.ACTIVE, lastMusicEvent!!.copy(initiallyExpanded = false))
+                return
+            }
+            if (isSamsungStyle && musicPlaying && lastMusicEvent != null) {
+                val pill = lastMusicEvent!!.copy(initiallyExpanded = false)
+                upsertSamsungEntry(
+                    SamsungStackEntry(slotKey = SLOT_MUSIC, event = pill, deadlineMs = null),
+                    focusNew = currentEvent.value == null,
+                )
+                if (currentEvent.value == null) syncActiveFromSamsungStack(collapse = true)
+                return
+            }
             if (currentEvent.value == null) {
                 musicPillToReturnTo()?.let { pill ->
                     forcedExpanded.value = null
@@ -1260,9 +1406,12 @@ class IslandOverlayController(private val context: Context) {
             if (call == null) {
                 lastCallEvent = null
                 phoneAppHidden = false
+                if (isAppleMode) endAppleSlot(SLOT_CALL)
+                else if (isSamsungStyle) removeSamsungSlot(SLOT_CALL)
             }
             applyPhoneAppVisibility()
             Log.i(TAG, "CALL bus=${if (call == null) "cleared" else "live"} pillIsCall=${currentEvent.value?.call != null}")
+            if (isAppleMode) return@collect
             // Only steer the call pill; leave notifications/system events to their own timers.
             if (previewPinned || currentEvent.value?.call == null) return@collect
             // A call that has ended takes its pill with it. Handing it to the auto-dismiss timer
@@ -1284,7 +1433,30 @@ class IslandOverlayController(private val context: Context) {
         RunningTimerBus.state.collect { timer ->
             timerActive = timer != null
             pruneSatellite()
-            if (timer == null) lastTimerEvent = null
+            if (timer == null) {
+                lastTimerEvent = null
+                if (isAppleMode) endAppleSlot(SLOT_TIMER)
+                else if (isSamsungStyle) removeSamsungSlot(SLOT_TIMER)
+            }
+            // Also refresh a background timer entry in the active engine even when another card is focused.
+            if (timer != null && lastTimerEvent != null) {
+                val updatedTimer = lastTimerEvent!!.copy(
+                    actions = resolver.timerActions(timer.actions),
+                    label = timer.label?.takeIf { it.isNotBlank() }
+                        ?: AppLocale.localizedContext(context).getString(DynamicTile.TIMER.labelRes),
+                )
+                lastTimerEvent = updatedTimer
+                if (isAppleMode) {
+                    upsertAppleLive(SLOT_TIMER, AppleActivityKind.TIMER, AppleActivityLifecycle.ACTIVE, updatedTimer)
+                } else if (isSamsungStyle) {
+                    upsertSamsungEntry(
+                        SamsungStackEntry(slotKey = SLOT_TIMER, event = updatedTimer, deadlineMs = null),
+                        focusNew = false,
+                        focusUpdated = false,
+                    )
+                }
+            }
+            if (isAppleMode) return@collect
             // Only steer the timer pill; leave notifications/system events to their own timers.
             if (previewPinned || currentEvent.value?.timer == null) return@collect
             // The clock re-posts (updating this bus) whenever the timer's state changes, so refresh the
@@ -1308,6 +1480,170 @@ class IslandOverlayController(private val context: Context) {
     /** The timer cutout should stay pinned up (no auto-dismiss) while a timer is running. */
     private fun isPinnedTimer(): Boolean = timerActive && currentEvent.value?.timer != null
 
+    /**
+     * Observes live turn-by-turn navigation from [ActiveNavigationBus] (Amap driving/walking/cycling
+     * & standard CATEGORY_NAVIGATION): keeps expanded text/actions fresh silently in place, hides
+     * when the navigation app is open in the foreground, and cleans up the instant navigation ends.
+     */
+    private fun observeActiveNavigation() = scope.launch {
+        ActiveNavigationBus.state.collect { nav ->
+            navigationActive = nav != null && behaviourState.value.amapNavigationEnabled
+            if (nav == null || !behaviourState.value.amapNavigationEnabled) {
+                lastNavigationEvent = null
+                navigationAppHidden = false
+                if (isAppleMode) {
+                    endAppleSlot(SLOT_NAVIGATION)
+                } else if (isSamsungStyle) {
+                    removeSamsungSlot(SLOT_NAVIGATION)
+                } else if (currentEvent.value?.navigation != null) {
+                    dismissIsland()
+                }
+                return@collect
+            }
+            val existing = lastNavigationEvent
+            val refreshed = if (existing != null && existing.packageName == nav.packageName) {
+                existing.copy(
+                    label = nav.title,
+                    detail = nav.subtitle,
+                    trailingText = nav.compactCue,
+                    contentIntent = nav.contentIntent ?: existing.contentIntent,
+                    actions = nav.actions.map { action ->
+                        IslandAction(
+                            label = action.title,
+                            intent = action.intent,
+                            destructive = action.title.contains("结束") || action.title.contains("退出") || action.title.contains("停止"),
+                        )
+                    },
+                )
+            } else {
+                resolver.resolve(
+                    signal = CutoutSignal.Navigation(
+                        packageName = nav.packageName,
+                        title = nav.title,
+                        subtitle = nav.subtitle,
+                        compactCue = nav.compactCue,
+                        key = nav.notificationKey,
+                        contentIntent = nav.contentIntent,
+                        actions = nav.actions,
+                    ),
+                    customIcons = customIcons,
+                    musicSettings = musicSettings,
+                    phoneSettings = phoneSettings,
+                    timerSettings = timerSettings,
+                    dynamicEventColor = eventDynamicColor,
+                    dynamicEventColorRole = eventDynamicColorRole,
+                    dynamicEventColorOpacity = eventDynamicColorOpacity,
+                    animatedIconEnabled = eventAnimatedIcons,
+                    animatedIconLoop = eventAnimatedIconLoops,
+                    eventColorOverrides = eventColors,
+                    hotspot = hotspotCard,
+                    appearance = appearanceState.value,
+                )
+            }
+            lastNavigationEvent = refreshed
+            if (shouldHideForNavigationApp()) {
+                navigationAppHidden = true
+                if (isAppleMode) endAppleSlot(SLOT_NAVIGATION)
+                else if (isSamsungStyle) removeSamsungSlot(SLOT_NAVIGATION)
+                else if (currentEvent.value?.navigation != null) {
+                    dismissJob?.cancel()
+                    forcedExpanded.value = null
+                    expanded = false
+                    currentEvent.value = null
+                    syncWindowSize()
+                }
+                return@collect
+            }
+            navigationAppHidden = false
+            if (isAppleMode) {
+                upsertAppleLive(SLOT_NAVIGATION, AppleActivityKind.NAVIGATION, AppleActivityLifecycle.ACTIVE, refreshed)
+            } else if (isSamsungStyle) {
+                upsertSamsungEntry(
+                    SamsungStackEntry(slotKey = SLOT_NAVIGATION, event = refreshed, deadlineMs = null),
+                    focusNew = existing == null,
+                    focusUpdated = false,
+                )
+                if (currentEvent.value?.navigation != null) {
+                    currentEvent.value = refreshed
+                    syncWindowSize()
+                } else if (currentEvent.value == null) {
+                    syncActiveFromSamsungStack(collapse = true)
+                }
+            } else if (currentEvent.value?.navigation != null) {
+                currentEvent.value = refreshed
+                syncWindowSize()
+            }
+        }
+    }
+
+    private fun navigationAppInForeground(): Boolean {
+        val navPkg = ActiveNavigationBus.state.value?.packageName ?: return false
+        return foregroundPackage != null && foregroundPackage == navPkg
+    }
+
+    private fun shouldHideForNavigationApp(): Boolean =
+        behaviourState.value.hideNavigationInForeground && navigationActive && navigationAppInForeground()
+
+    /**
+     * Apple-style foreground avoidance for Amap / navigation apps: hides the navigation pill while
+     * the user is actively viewing the navigation app, and immediately surfaces it onto the island
+     * the moment they switch to another app or home screen.
+     */
+    private fun applyNavigationAppVisibility() {
+        if (previewPinned || overlayHidden) return
+        if (!behaviourState.value.amapNavigationEnabled) {
+            if (isAppleMode) endAppleSlot(SLOT_NAVIGATION)
+            else if (isSamsungStyle) removeSamsungSlot(SLOT_NAVIGATION)
+            else if (currentEvent.value?.navigation != null) dismissIsland()
+            return
+        }
+        if (shouldHideForNavigationApp()) {
+            if (navigationAppHidden) return
+            navigationAppHidden = true
+            if (isAppleMode) {
+                endAppleSlot(SLOT_NAVIGATION)
+                return
+            }
+            if (isSamsungStyle) {
+                removeSamsungSlot(SLOT_NAVIGATION)
+                return
+            }
+            if (currentEvent.value?.navigation != null) {
+                dismissJob?.cancel()
+                forcedExpanded.value = null
+                expanded = false
+                currentEvent.value = null
+                syncWindowSize()
+            }
+        } else {
+            if (!navigationAppHidden) return
+            navigationAppHidden = false
+            val navEvent = lastNavigationEvent?.copy(initiallyExpanded = false) ?: return
+            if (!navigationActive) return
+            if (isAppleMode) {
+                upsertAppleLive(SLOT_NAVIGATION, AppleActivityKind.NAVIGATION, AppleActivityLifecycle.ACTIVE, navEvent)
+                return
+            }
+            if (isSamsungStyle) {
+                upsertSamsungEntry(
+                    SamsungStackEntry(slotKey = SLOT_NAVIGATION, event = navEvent, deadlineMs = null),
+                    focusNew = true,
+                )
+                syncActiveFromSamsungStack(collapse = true)
+                return
+            }
+            if (currentEvent.value == null) {
+                forcedExpanded.value = null
+                expanded = false
+                currentEvent.value = navEvent
+                syncWindowSize()
+            }
+        }
+    }
+
+    /** The navigation cutout stays pinned up while turn-by-turn navigation is active in the background. */
+    private fun isPinnedNavigation(): Boolean = navigationActive && currentEvent.value?.navigation != null
+
     /** The lock cutout should stay pinned up (no auto-dismiss) while the device is locked. */
     private fun isPinnedLock(): Boolean = isDeviceLocked && currentEvent.value?.id == lastLockEvent?.id
 
@@ -1316,11 +1652,11 @@ class IslandOverlayController(private val context: Context) {
         persistentEvent != null && currentEvent.value?.id == persistentEvent?.id
 
     /**
-     * Any live tile (music, a call, a running timer, lock status, or a persistent system event) is
-     * currently pinned up.
+     * Any live tile (music, a call, active navigation, a running timer, lock status, or a persistent
+     * system event) is currently pinned up.
      */
     private fun isPinnedLiveTile(): Boolean =
-        isPinnedMusic() || isPinnedCall() || isPinnedTimer() || isPinnedLock() || isPinnedPersistent()
+        isPinnedMusic() || isPinnedCall() || isPinnedNavigation() || isPinnedTimer() || isPinnedLock() || isPinnedPersistent()
 
     /**
      * Mirrors the island geometry, re-sizing the window as it changes so a slider drag in settings
@@ -1657,6 +1993,11 @@ class IslandOverlayController(private val context: Context) {
         val pillWidthPx = displayWidthPx * dims.widthPercent / 100 + dotBonusPx + growthPx - splitPx +
             notchOverhangPx(dims)
         val margin = (TOUCH_MARGIN_DP * density).toInt()
+        val samsungArcPadPx = if (samsungShowsSideArcs(expanded)) {
+            (samsungSideArcOverhangDp(dims.heightDp) * density).toInt()
+        } else {
+            0
+        }
         // The pill grows to the right for the dots and to whichever side the status dot is on, so its
         // centre moves with it; a bubble beside it pushes the centre the other way by half of the
         // width it gave up.
@@ -1666,9 +2007,9 @@ class IslandOverlayController(private val context: Context) {
         val topPx = (dims.offsetYDp * density).toInt()
         val bottomPx = ((dims.offsetYDp + dims.heightDp + dims.bottomEarDp + bonusDp) * density).toInt()
         return Rect(
-            (centerX - pillWidthPx / 2 - margin).coerceAtLeast(0),
+            (centerX - pillWidthPx / 2 - samsungArcPadPx - margin).coerceAtLeast(0),
             (topPx - margin).coerceAtLeast(0),
-            (centerX + pillWidthPx / 2 + margin).coerceAtMost(viewWidth),
+            (centerX + pillWidthPx / 2 + samsungArcPadPx + margin).coerceAtMost(viewWidth),
             (bottomPx + margin).coerceAtMost(if (viewHeight > 0) viewHeight else bottomPx + margin),
         )
     }
@@ -1730,9 +2071,14 @@ class IslandOverlayController(private val context: Context) {
         }
         // The window is centred on the screen, so a pill pushed off-centre (the tiny "Mini player"
         // parked beside the camera) needs twice its offset of extra width or it is clipped.
+        val samsungArcOverhang = if (samsungShowsSideArcs(expanded)) {
+            samsungSideArcOverhangDp(dims.heightDp) * 2f
+        } else {
+            0f
+        }
         val islandWidthDp = displayWidthDp.value * (dims.widthPercent / 100f) +
             permissionDotWidthBonusDp(expanded) + statusDotGrowthDp(expanded) * 2 + abs(dims.offsetXDp) * 2 +
-            dims.notchOverhangDp * 2
+            dims.notchOverhangDp * 2 + samsungArcOverhang
         // Never wider than the screen: a window that overhangs it gets re-placed by the system on every
         // resize, which slid the whole island sideways for a moment after a width change.
         return ((islandWidthDp + WINDOW_MARGIN_DP * 2) * density).toInt().coerceAtMost(displayWidthPx)
@@ -1875,6 +2221,7 @@ class IslandOverlayController(private val context: Context) {
      * never be demoted, and the same notification must never occupy both slots.
      */
     private fun satelliteAllowed(displaced: IslandEvent, incoming: IslandEvent): Boolean {
+        if (isSamsungStyle) return false
         if (!behaviourState.value.splitIslandEnabled) return false
         // A notch is one shape cut out of the screen edge; a second bubble floating beside it reads
         // as a stray dot rather than as part of it, so the setting is locked off in the UI too.
@@ -1900,7 +2247,8 @@ class IslandOverlayController(private val context: Context) {
     private fun isSameTile(a: IslandEvent, b: IslandEvent): Boolean =
         (a.media != null && b.media != null) ||
             (a.timer != null && b.timer != null) ||
-            (a.call != null && b.call != null)
+            (a.call != null && b.call != null) ||
+            (a.navigation != null && b.navigation != null)
 
     /**
      * Parks [displaced] in the bubble as [incoming] takes the pill, leaves the bubble untouched when
@@ -2062,6 +2410,527 @@ class IslandOverlayController(private val context: Context) {
         }
         currentSystemEventType = bubbleSystemEventType
         syncWindowSize()
+    }
+
+    /** True while Samsung Now Bar concentric side arcs are visible (multi-activity stack or single-activity decorative mode). */
+    private fun samsungShowsSideArcs(expanded: Boolean): Boolean {
+        if (!isSamsungStyle || expanded) return false
+        val hasRealSiblingArc = !previewPinned && (samsungStack.value.hasLeftArc || samsungStack.value.hasRightArc)
+        val hasDecorativeArc = appearanceState.value.samsungAlwaysShowSideArcs && currentEvent.value != null
+        return hasRealSiblingArc || hasDecorativeArc
+    }
+
+    /** Cancels all per-slot Samsung carousel timers and empties the stack. */
+    private fun clearSamsungStack() {
+        samsungExpiryJobs.values.forEach { it.cancel() }
+        samsungExpiryJobs.clear()
+        samsungStack.value = SamsungStackState()
+    }
+
+    /**
+     * Populates [samsungStack] from whichever live activities are already active when the user
+     * switches into [IslandStyle.SAMSUNG_NOW_BAR] or resumes from lock/landscape hide.
+     */
+    private fun seedSamsungStack() {
+        clearSamsungStack()
+        if (previewPinned) return
+        var state = SamsungStackState()
+        val liveTiles = buildList {
+            if (callActive && !phoneAppHidden) lastCallEvent?.let { add(SLOT_CALL to it) }
+            if (navigationActive && !navigationAppHidden && behaviourState.value.amapNavigationEnabled) {
+                lastNavigationEvent?.let { add(SLOT_NAVIGATION to it) }
+            }
+            if (timerActive) lastTimerEvent?.let { add(SLOT_TIMER to it) }
+            if (musicPlaying && !playerAppHidden) lastMusicEvent?.let { add(SLOT_MUSIC to it) }
+            persistentEvent?.let { add(SLOT_PERSISTENT to it) }
+        }
+        for ((slot, ev) in liveTiles) {
+            state = state.upsert(SamsungStackEntry(slotKey = slot, event = ev, deadlineMs = null), focusNew = true)
+        }
+        satelliteEvent.value?.let { sat ->
+            val key = samsungSlotKey(sat, satelliteSystemEventType, isPersistent = sat.id == persistentEvent?.id)
+            state = state.upsert(
+                SamsungStackEntry(key, sat, satelliteDeadlineMs, satelliteSystemEventType),
+                focusNew = false,
+            )
+            scheduleSamsungExpiry(key, satelliteDeadlineMs)
+        }
+        currentEvent.value?.let { cur ->
+            val key = samsungSlotKey(cur, currentSystemEventType, isPersistent = cur.id == persistentEvent?.id)
+            state = state.upsert(
+                SamsungStackEntry(key, cur, currentDeadlineMs, currentSystemEventType),
+                focusNew = true,
+                focusUpdated = true,
+            )
+            scheduleSamsungExpiry(key, currentDeadlineMs)
+        }
+        samsungStack.value = state
+    }
+
+    /** Upserts [entry] into [samsungStack] and maintains its independent expiry timer (if transient). */
+    private fun upsertSamsungEntry(
+        entry: SamsungStackEntry,
+        focusNew: Boolean = true,
+        focusUpdated: Boolean = false,
+    ) {
+        samsungStack.value = samsungStack.value.upsert(entry, focusNew = focusNew, focusUpdated = focusUpdated)
+        scheduleSamsungExpiry(entry.slotKey, entry.deadlineMs)
+    }
+
+    private fun scheduleSamsungExpiry(slotKey: String, deadlineMs: Long?) {
+        samsungExpiryJobs.remove(slotKey)?.cancel()
+        if (deadlineMs == null) return
+        samsungExpiryJobs[slotKey] = scope.launch {
+            val remaining = deadlineMs - System.currentTimeMillis()
+            if (remaining > 0) delay(remaining)
+            samsungExpiryJobs.remove(slotKey)
+            removeSamsungSlot(slotKey)
+        }
+    }
+
+    /** Removes [slotKey] from [samsungStack] and promotes an adjacent sibling if the active card left. */
+    private fun removeSamsungSlot(slotKey: String) {
+        samsungExpiryJobs.remove(slotKey)?.cancel()
+        val before = samsungStack.value
+        val after = before.removeBySlot(slotKey)
+        if (after == before) return
+        val activeChanged = before.activeEntry?.slotKey != after.activeEntry?.slotKey
+        samsungStack.value = after
+        if (!previewPinned && !overlayHidden && isSamsungStyle) {
+            if (activeChanged) {
+                syncActiveFromSamsungStack(collapse = true)
+            } else {
+                syncWindowSize()
+            }
+        }
+    }
+
+    /** Mirrors [samsungStack]'s currently focused entry onto [currentEvent]. */
+    private fun syncActiveFromSamsungStack(collapse: Boolean = false) {
+        val active = samsungStack.value.activeEntry
+        dismissJob?.cancel()
+        if (active == null) {
+            currentSystemEventType = null
+            currentDeadlineMs = null
+            forcedExpanded.value = null
+            expanded = false
+            currentEvent.value = null
+            syncWindowSize()
+            return
+        }
+        currentSystemEventType = active.systemEventType
+        currentDeadlineMs = active.deadlineMs
+        if (collapse) {
+            forcedExpanded.value = null
+            expanded = false
+            collapseTrigger.value = System.currentTimeMillis()
+        }
+        currentEvent.value = if (collapse) active.event.copy(initiallyExpanded = false) else active.event
+        syncWindowSize()
+    }
+
+    /** Switches horizontally to the previous (`-1`) or next (`+1`) live activity in the Samsung stack. */
+    private fun onSamsungStackStep(delta: Int) {
+        if (!isSamsungStyle || previewPinned) return
+        if (isAppleMode) {
+            val vm = appleState.toViewModel(SystemClock.elapsedRealtime())
+            if (vm.orderedActivities.size <= 1) return
+            val target = (appleCarouselOffset + delta).coerceIn(0, vm.orderedActivities.lastIndex)
+            if (target == appleCarouselOffset) return
+            appleCarouselOffset = target
+            applyAppleViewModel(collapse = true)
+            return
+        }
+        val next = samsungStack.value.moveBy(delta)
+        if (next == samsungStack.value) return
+        samsungStack.value = next
+        syncActiveFromSamsungStack(collapse = true)
+    }
+
+    /**
+     * Activates the Apple Dynamic Island behaviour engine and turns off Legacy scheduling/timers.
+     * Resyncs from all currently live platform sources (Call, Amap Navigation, Timer, Music).
+     */
+    private fun enterAppleBehaviourMode() {
+        dismissJob?.cancel()
+        clearSatellite()
+        clearSamsungStack()
+        appleTickJob?.cancel()
+        appleActiveIds.clear()
+        appleCarouselOffset = 0
+        val now = SystemClock.elapsedRealtime()
+        val liveSnapshot = buildList {
+            if (callActive && !phoneAppHidden && lastCallEvent != null) {
+                val id = mintAppleId(SLOT_CALL)
+                add(
+                    AppleActivityRecord(
+                        id = id,
+                        source = lastCallEvent!!.packageName ?: SLOT_CALL,
+                        kind = AppleActivityKind.CALL,
+                        lifecycle = AppleActivityLifecycle.ACTIVE,
+                        title = lastCallEvent!!.label,
+                        startedAt = now,
+                        updatedAt = now,
+                        revision = ++appleRevisionCounter,
+                        urgent = true,
+                        event = lastCallEvent!!.copy(initiallyExpanded = false),
+                    ),
+                )
+            }
+            if (navigationActive && !navigationAppHidden && behaviourState.value.amapNavigationEnabled && lastNavigationEvent != null) {
+                val id = mintAppleId(SLOT_NAVIGATION)
+                add(
+                    AppleActivityRecord(
+                        id = id,
+                        source = lastNavigationEvent!!.packageName ?: SLOT_NAVIGATION,
+                        kind = AppleActivityKind.NAVIGATION,
+                        lifecycle = AppleActivityLifecycle.ACTIVE,
+                        title = lastNavigationEvent!!.label,
+                        subtitle = lastNavigationEvent!!.detail,
+                        startedAt = now + 1L,
+                        updatedAt = now + 1L,
+                        revision = ++appleRevisionCounter,
+                        event = lastNavigationEvent!!.copy(initiallyExpanded = false),
+                    ),
+                )
+            }
+            if (timerActive && lastTimerEvent != null) {
+                val id = mintAppleId(SLOT_TIMER)
+                add(
+                    AppleActivityRecord(
+                        id = id,
+                        source = lastTimerEvent!!.packageName ?: SLOT_TIMER,
+                        kind = AppleActivityKind.TIMER,
+                        lifecycle = AppleActivityLifecycle.ACTIVE,
+                        title = lastTimerEvent!!.label,
+                        startedAt = now + 2L,
+                        updatedAt = now + 2L,
+                        revision = ++appleRevisionCounter,
+                        event = lastTimerEvent!!.copy(initiallyExpanded = false),
+                    ),
+                )
+            }
+            if (lastMusicEvent != null && !playerAppHidden && (musicPlaying || NowPlayingBus.state.value != null)) {
+                val id = mintAppleId(SLOT_MUSIC)
+                add(
+                    AppleActivityRecord(
+                        id = id,
+                        source = lastMusicEvent!!.packageName ?: SLOT_MUSIC,
+                        kind = AppleActivityKind.MEDIA,
+                        lifecycle = if (musicPlaying) AppleActivityLifecycle.ACTIVE else AppleActivityLifecycle.PAUSED,
+                        title = lastMusicEvent!!.label,
+                        subtitle = lastMusicEvent!!.detail,
+                        startedAt = now + 3L,
+                        updatedAt = now + 3L,
+                        revision = ++appleRevisionCounter,
+                        event = lastMusicEvent!!.copy(initiallyExpanded = false),
+                    ),
+                )
+            }
+        }
+        appleState = AppleIslandState(
+            config = AppleIslandConfig(
+                longPressExpandMs = behaviourState.value.appleLongPressMs.toLong(),
+                primaryDebounceMs = behaviourState.value.applePrimaryDebounceMs.toLong(),
+            ),
+            hidden = overlayHidden,
+        )
+        dispatchApple(AppleEngineEvent.Resync(liveSnapshot, now))
+    }
+
+    /** Turns off the Apple Dynamic Island engine cleanly and restores Legacy behaviour. */
+    private fun exitAppleBehaviourMode() {
+        appleTickJob?.cancel()
+        appleTickJob = null
+        appleActiveIds.clear()
+        appleCarouselOffset = 0
+        appleState = AppleIslandState()
+        clearSatellite()
+        if (isSamsungStyle && !previewPinned) {
+            seedSamsungStack()
+            syncActiveFromSamsungStack(collapse = true)
+        } else if (!previewPinned) {
+            restoreActiveState()
+            syncWindowSize()
+        }
+    }
+
+    private fun mintAppleId(slotKey: String): String {
+        val id = "$slotKey#${++appleSessionCounter}"
+        appleActiveIds[slotKey] = id
+        return id
+    }
+
+    private fun upsertAppleLive(
+        slotKey: String,
+        kind: AppleActivityKind,
+        lifecycle: AppleActivityLifecycle,
+        event: IslandEvent,
+        urgent: Boolean = false,
+        expiresAt: Long? = null,
+    ) {
+        val now = SystemClock.elapsedRealtime()
+        val id = appleActiveIds[slotKey] ?: mintAppleId(slotKey)
+        val record = AppleActivityRecord(
+            id = id,
+            source = event.packageName ?: slotKey,
+            kind = kind,
+            lifecycle = lifecycle,
+            title = event.label,
+            subtitle = event.detail,
+            startedAt = now,
+            updatedAt = now,
+            revision = ++appleRevisionCounter,
+            expiresAt = expiresAt,
+            urgent = urgent,
+            event = event.copy(initiallyExpanded = false),
+        )
+        dispatchApple(AppleEngineEvent.Upsert(record, now))
+    }
+
+    private fun endAppleSlot(slotKey: String) {
+        val id = appleActiveIds.remove(slotKey) ?: return
+        val now = SystemClock.elapsedRealtime()
+        dispatchApple(AppleEngineEvent.End(id = id, revision = ++appleRevisionCounter, nowMs = now))
+    }
+
+    private fun dispatchApple(engineEvent: AppleEngineEvent, collapseOnChange: Boolean = false) {
+        val prevPresentation = appleState.toViewModel(SystemClock.elapsedRealtime()).presentation
+        appleState = AppleIslandReducer.reduce(appleState, engineEvent)
+        val now = SystemClock.elapsedRealtime()
+        val nextVm = appleState.toViewModel(now)
+        if (nextVm.orderedActivities.isEmpty()) {
+            appleCarouselOffset = 0
+        } else {
+            appleCarouselOffset = appleCarouselOffset.coerceIn(0, nextVm.orderedActivities.lastIndex)
+        }
+        if (!previewPinned && !overlayHidden && isAppleMode) {
+            val collapse = collapseOnChange ||
+                (prevPresentation == AppleIslandPresentation.EXPANDED && nextVm.presentation != AppleIslandPresentation.EXPANDED)
+            applyAppleViewModel(collapse = collapse)
+        }
+        scheduleAppleNextTick(now)
+    }
+
+    private fun scheduleAppleNextTick(nowMs: Long) {
+        appleTickJob?.cancel()
+        appleTickJob = null
+        if (!isAppleMode) return
+        val wakePoints = buildList {
+            if (appleState.activeTransient != null && appleState.activeTransientEndMs > nowMs) {
+                add(appleState.activeTransientEndMs)
+            }
+            if (appleState.transientCooldownUntilMs > nowMs && appleState.transientQueue.isNotEmpty()) {
+                add(appleState.transientCooldownUntilMs)
+            }
+            appleState.activities.values.mapNotNull { it.expiresAt }.filter { it > nowMs }.forEach(::add)
+        }
+        val nextWake = wakePoints.minOrNull() ?: return
+        val delayMs = (nextWake - nowMs).coerceAtLeast(16L)
+        appleTickJob = scope.launch {
+            delay(delayMs)
+            dispatchApple(AppleEngineEvent.Tick(SystemClock.elapsedRealtime()))
+        }
+    }
+
+    /** Projects [appleState] onto the overlay UI without altering the user's chosen Appearance. */
+    private fun applyAppleViewModel(collapse: Boolean = false) {
+        val now = SystemClock.elapsedRealtime()
+        val vm = appleState.toViewModel(now)
+        dismissJob?.cancel()
+        when (vm.presentation) {
+            AppleIslandPresentation.HIDDEN, AppleIslandPresentation.IDLE -> {
+                clearSatellite()
+                samsungStack.value = SamsungStackState()
+                forcedExpanded.value = null
+                expanded = false
+                currentEvent.value = null
+                syncWindowSize()
+            }
+            AppleIslandPresentation.EXPANDED -> {
+                clearSatellite()
+                val target = vm.expanded?.event
+                forcedExpanded.value = null
+                expanded = true
+                currentEvent.value = target
+                syncWindowSize()
+            }
+            AppleIslandPresentation.TRANSIENT -> {
+                clearSatellite()
+                samsungStack.value = SamsungStackState()
+                forcedExpanded.value = null
+                expanded = false
+                if (collapse) collapseTrigger.value = System.currentTimeMillis()
+                currentEvent.value = vm.transient?.event?.copy(initiallyExpanded = false)
+                syncWindowSize()
+            }
+            AppleIslandPresentation.COMPACT, AppleIslandPresentation.MINIMAL -> {
+                val ordered = vm.orderedActivities
+                val focusedIdx = appleCarouselOffset.coerceIn(0, (ordered.size - 1).coerceAtLeast(0))
+                val shown = ordered.getOrNull(focusedIdx)?.event ?: vm.primary?.event
+                if (isSamsungStyle) {
+                    clearSatellite()
+                    samsungStack.value = SamsungStackState(
+                        entries = ordered.map { rec ->
+                            SamsungStackEntry(slotKey = rec.id, event = rec.event, deadlineMs = null)
+                        },
+                        activeIndex = focusedIdx,
+                    )
+                } else {
+                    samsungStack.value = SamsungStackState()
+                    val sec = vm.secondary?.event
+                    if (vm.presentation == AppleIslandPresentation.MINIMAL && sec != null && shown != null &&
+                        satelliteFitsWidth() && !layoutState.value.collapsed.isNotch && !isLandscapeSplitSuppressed() &&
+                        shown.call == null && sec.call == null
+                    ) {
+                        parkInSatellite(sec, deadlineMs = null)
+                    } else {
+                        clearSatellite()
+                    }
+                }
+                forcedExpanded.value = null
+                expanded = false
+                if (collapse) collapseTrigger.value = System.currentTimeMillis()
+                currentEvent.value = shown?.copy(initiallyExpanded = false)
+                syncWindowSize()
+            }
+        }
+    }
+
+    /** Routes a resolved [CutoutSignal] strictly through [AppleIslandReducer] when Apple mode is active. */
+    private fun handleAppleSignal(signal: CutoutSignal, resolvedEvent: IslandEvent) {
+        val now = SystemClock.elapsedRealtime()
+        when (signal) {
+            is CutoutSignal.Call -> {
+                callActive = true
+                lastCallEvent = resolvedEvent
+                if (shouldHideForPhoneApp()) {
+                    phoneAppHidden = true
+                    endAppleSlot(SLOT_CALL)
+                } else {
+                    phoneAppHidden = false
+                    appleCarouselOffset = 0
+                    upsertAppleLive(
+                        slotKey = SLOT_CALL,
+                        kind = AppleActivityKind.CALL,
+                        lifecycle = AppleActivityLifecycle.ACTIVE,
+                        event = resolvedEvent,
+                        urgent = true,
+                    )
+                }
+            }
+            is CutoutSignal.Navigation -> {
+                if (!behaviourState.value.amapNavigationEnabled) return
+                navigationActive = true
+                lastNavigationEvent = resolvedEvent
+                if (shouldHideForNavigationApp()) {
+                    navigationAppHidden = true
+                    endAppleSlot(SLOT_NAVIGATION)
+                } else {
+                    navigationAppHidden = false
+                    appleCarouselOffset = 0
+                    upsertAppleLive(
+                        slotKey = SLOT_NAVIGATION,
+                        kind = AppleActivityKind.NAVIGATION,
+                        lifecycle = AppleActivityLifecycle.ACTIVE,
+                        event = resolvedEvent,
+                    )
+                }
+            }
+            is CutoutSignal.Timer -> {
+                timerActive = true
+                lastTimerEvent = resolvedEvent
+                upsertAppleLive(
+                    slotKey = SLOT_TIMER,
+                    kind = AppleActivityKind.TIMER,
+                    lifecycle = AppleActivityLifecycle.ACTIVE,
+                    event = resolvedEvent,
+                )
+            }
+            is CutoutSignal.Music -> {
+                musicPlaying = true
+                lastMusicEvent = resolvedEvent
+                if (shouldHideForPlayerApp()) {
+                    playerAppHidden = true
+                    endAppleSlot(SLOT_MUSIC)
+                } else {
+                    playerAppHidden = false
+                    upsertAppleLive(
+                        slotKey = SLOT_MUSIC,
+                        kind = AppleActivityKind.MEDIA,
+                        lifecycle = AppleActivityLifecycle.ACTIVE,
+                        event = resolvedEvent,
+                    )
+                }
+            }
+            is CutoutSignal.Notification -> {
+                if (signal.progressData != null) {
+                    val slot = "prog:${signal.key ?: signal.packageName}"
+                    if (signal.progressData.isComplete) {
+                        endAppleSlot(slot)
+                        dispatchApple(
+                            AppleEngineEvent.Transient(
+                                alert = AppleTransientAlert(
+                                    id = "done:${resolvedEvent.id}",
+                                    dedupKey = slot,
+                                    priority = 20,
+                                    durationMs = appleState.config.transientDurationMs,
+                                    createdAt = now,
+                                    event = resolvedEvent,
+                                ),
+                                nowMs = now,
+                            ),
+                        )
+                    } else {
+                        upsertAppleLive(
+                            slotKey = slot,
+                            kind = AppleActivityKind.PROGRESS,
+                            lifecycle = AppleActivityLifecycle.ACTIVE,
+                            event = resolvedEvent,
+                            expiresAt = now + 60_000L,
+                        )
+                    }
+                } else {
+                    val dedup = signal.key ?: "${signal.packageName}:${signal.title.orEmpty()}"
+                    dispatchApple(
+                        AppleEngineEvent.Transient(
+                            alert = AppleTransientAlert(
+                                id = "notif:${resolvedEvent.id}",
+                                dedupKey = dedup,
+                                priority = 10,
+                                durationMs = appleState.config.transientDurationMs,
+                                createdAt = now,
+                                event = resolvedEvent,
+                            ),
+                            nowMs = now,
+                        ),
+                    )
+                }
+            }
+            is CutoutSignal.System -> {
+                if (signal.type == SystemEventType.DEVICE_LOCKED) {
+                    isDeviceLocked = true
+                    lastLockEvent = resolvedEvent
+                } else if (signal.type == SystemEventType.DEVICE_UNLOCKED) {
+                    isDeviceLocked = false
+                    lastLockEvent = null
+                }
+                dispatchApple(
+                    AppleEngineEvent.Transient(
+                        alert = AppleTransientAlert(
+                            id = "sys:${resolvedEvent.id}",
+                            dedupKey = "sys:${signal.type.stateFamily}",
+                            priority = 15,
+                            durationMs = appleState.config.transientDurationMs,
+                            createdAt = now,
+                            event = resolvedEvent,
+                        ),
+                        nowMs = now,
+                    ),
+                )
+            }
+            is CutoutSignal.SystemEnded -> Unit
+        }
     }
 
     /**
@@ -2243,7 +3112,13 @@ class IslandOverlayController(private val context: Context) {
                 } else {
                     forcedExpanded.value = if (isNoExpandLandscape) false else null
                     expanded = false
-                    currentEvent.value = null
+                    if (isAppleMode) {
+                        applyAppleViewModel(collapse = true)
+                    } else if (isSamsungStyle && samsungStack.value.activeEntry != null) {
+                        syncActiveFromSamsungStack(collapse = true)
+                    } else {
+                        currentEvent.value = null
+                    }
                 }
                 syncTouchable()
                 syncWindowSize()
@@ -2329,6 +3204,8 @@ class IslandOverlayController(private val context: Context) {
             if (signal is CutoutSignal.Call && tileEnabled[DynamicTile.PHONE] == false) return@collect
             // Skip the running timer when the timer tile is turned off.
             if (signal is CutoutSignal.Timer && tileEnabled[DynamicTile.TIMER] == false) return@collect
+            // Skip live navigation when the user turned off Amap navigation.
+            if (signal is CutoutSignal.Navigation && !behaviourState.value.amapNavigationEnabled) return@collect
             // Skip anything posted by an app the user muted on the Apps screen.
             if (signal.sourcePackage() in disabledApps) return@collect
             // Skip silent notifications when configured to ignore them.
@@ -2346,6 +3223,7 @@ class IslandOverlayController(private val context: Context) {
                 // The phone tile has no expanded state — it is shown as one bigger normal cutout.
                 is CutoutSignal.Call -> false
                 is CutoutSignal.Timer -> false
+                is CutoutSignal.Navigation -> false
                 is CutoutSignal.System -> false
                 is CutoutSignal.SystemEnded -> false
             }
@@ -2416,10 +3294,103 @@ class IslandOverlayController(private val context: Context) {
 
             if (!behaviourState.value.cutoutEnabled) return@collect
 
+            if (isAppleMode) {
+                handleAppleSignal(signal, resolvedEvent)
+                return@collect
+            }
+
             val previousPersistentId = persistentEvent?.id
             if (signal is CutoutSignal.System && isPersistentType(signal.type)) {
                 persistentEvent = resolvedEvent
                 persistentType = signal.type
+            }
+
+            if (isSamsungStyle) {
+                val systemType = (signal as? CutoutSignal.System)?.type
+                val isPersistent = systemType != null && isPersistentType(systemType)
+                if (signal is CutoutSignal.Music) {
+                    musicPlaying = true
+                    lastMusicEvent = resolvedEvent
+                    if (shouldHideForPlayerApp()) {
+                        playerAppHidden = true
+                        removeSamsungSlot(SLOT_MUSIC)
+                        return@collect
+                    }
+                }
+                if (signal is CutoutSignal.Call) {
+                    callActive = true
+                    lastCallEvent = resolvedEvent
+                    if (shouldHideForPhoneApp()) {
+                        phoneAppHidden = true
+                        removeSamsungSlot(SLOT_CALL)
+                        return@collect
+                    }
+                }
+                if (signal is CutoutSignal.Timer) {
+                    timerActive = true
+                    lastTimerEvent = resolvedEvent
+                }
+                if (signal is CutoutSignal.Navigation) {
+                    navigationActive = true
+                    lastNavigationEvent = resolvedEvent
+                    if (shouldHideForNavigationApp()) {
+                        navigationAppHidden = true
+                        removeSamsungSlot(SLOT_NAVIGATION)
+                        return@collect
+                    }
+                }
+                if (signal is CutoutSignal.System) {
+                    if (signal.type == SystemEventType.DEVICE_LOCKED) {
+                        isDeviceLocked = true
+                        lastLockEvent = resolvedEvent
+                    } else if (signal.type == SystemEventType.DEVICE_UNLOCKED) {
+                        isDeviceLocked = false
+                        lastLockEvent = null
+                        removeSamsungSlot(SLOT_LOCK)
+                    }
+                }
+                val slotKey = if (systemType == SystemEventType.DEVICE_LOCKED) {
+                    SLOT_LOCK
+                } else {
+                    samsungSlotKey(resolvedEvent, systemType, isPersistent)
+                }
+                val existingEntry = samsungStack.value.entries.firstOrNull { it.slotKey == slotKey }
+                val finalEvent = if (signal is CutoutSignal.Notification && existingEntry != null) {
+                    resolvedEvent.copy(
+                        id = existingEntry.event.id,
+                        pinned = existingEntry.event.pinned || resolvedEvent.pinned,
+                    )
+                } else {
+                    resolvedEvent
+                }
+                val deadlineMs = when {
+                    signal is CutoutSignal.Music || signal is CutoutSignal.Call || signal is CutoutSignal.Timer || signal is CutoutSignal.Navigation -> null
+                    systemType == SystemEventType.DEVICE_LOCKED || isPersistent || finalEvent.pinned -> null
+                    systemType != null -> systemEventDeadline(systemType)
+                    else -> System.currentTimeMillis() + behaviourState.value.normalDurationSeconds * 1_000L
+                }
+                val focusUpdated = signal is CutoutSignal.Notification || signal is CutoutSignal.System
+                upsertSamsungEntry(
+                    SamsungStackEntry(
+                        slotKey = slotKey,
+                        event = finalEvent,
+                        deadlineMs = deadlineMs,
+                        systemEventType = systemType,
+                    ),
+                    focusNew = true,
+                    focusUpdated = focusUpdated,
+                )
+                val active = samsungStack.value.activeEntry
+                if (active != null && active.slotKey == slotKey) {
+                    forcedExpanded.value = if (isNoExpandLandscape) false else null
+                    expanded = autoExpand
+                    currentSystemEventType = active.systemEventType
+                    currentDeadlineMs = active.deadlineMs
+                    dismissJob?.cancel()
+                    currentEvent.value = active.event
+                }
+                syncWindowSize()
+                return@collect
             }
 
             if (signal is CutoutSignal.System &&
@@ -2477,6 +3448,19 @@ class IslandOverlayController(private val context: Context) {
                     timerActive = true
                     lastTimerEvent = resolvedEvent
                     dismissJob?.cancel()
+                }
+
+                is CutoutSignal.Navigation -> {
+                    navigationActive = true
+                    lastNavigationEvent = resolvedEvent
+                    dismissJob?.cancel()
+                    if (shouldHideForNavigationApp()) {
+                        navigationAppHidden = true
+                        forcedExpanded.value = null
+                        expanded = false
+                        currentEvent.value = null
+                        syncWindowSize()
+                    }
                 }
 
                 is CutoutSignal.System -> {
@@ -2547,6 +3531,43 @@ class IslandOverlayController(private val context: Context) {
             return
         }
         syncWindowSize()
+        if (isAppleMode && !previewPinned) {
+            val now = SystemClock.elapsedRealtime()
+            val vm = appleState.toViewModel(now)
+            if (targetExpanded) {
+                val activeId = vm.orderedActivities.getOrNull(appleCarouselOffset)?.id ?: vm.primary?.id
+                if (activeId != null) {
+                    dispatchApple(AppleEngineEvent.Expand(activeId, now))
+                }
+            } else {
+                // T08: collapsing never ends the background activity.
+                dispatchApple(AppleEngineEvent.Collapse(now))
+            }
+            return
+        }
+        if (isSamsungStyle && !previewPinned) {
+            val active = samsungStack.value.activeEntry
+            when {
+                targetExpanded -> {
+                    dismissJob?.cancel()
+                    active?.let { samsungExpiryJobs.remove(it.slotKey)?.cancel() }
+                }
+                isPinnedLiveTile() || currentEvent.value?.pinned == true -> {
+                    dismissJob?.cancel()
+                }
+                wasExpanded && behaviourState.value.expandedDisappearOnShrink -> {
+                    dismissJob?.cancel()
+                    if (active != null) removeSamsungSlot(active.slotKey) else currentEvent.value = null
+                }
+                active != null -> {
+                    val deadline = active.systemEventType?.let { systemEventDeadline(it) }
+                        ?: (System.currentTimeMillis() + behaviourState.value.normalDurationSeconds * 1_000L)
+                    samsungStack.value = samsungStack.value.replaceActive { it.copy(deadlineMs = deadline) }
+                    scheduleSamsungExpiry(active.slotKey, deadline)
+                }
+            }
+            return
+        }
         when {
             targetExpanded -> dismissJob?.cancel()
             previewPinned -> Unit
@@ -2612,7 +3633,20 @@ class IslandOverlayController(private val context: Context) {
         val action = event?.actionIntentAction
         if (isPinnedLiveTile() && !isPinnedPersistent()) {
             dismissJob?.cancel()
-            intent?.let(::sendPendingIntent)
+            if (isAppleMode && expanded) {
+                dispatchApple(AppleEngineEvent.Collapse(SystemClock.elapsedRealtime()), collapseOnChange = true)
+            }
+            if (intent != null) {
+                sendPendingIntent(intent)
+            } else {
+                event?.packageName
+                    ?.let { context.packageManager.getLaunchIntentForPackage(it) }
+                    ?.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                    ?.let { launch ->
+                        runCatching { context.startActivity(launch) }
+                            .onFailure { Log.w(TAG, "Failed to launch live tile app", it) }
+                    }
+            }
             return
         }
         event?.notificationKey?.let { CutoutNotificationListenerService.settle(it) }
@@ -2677,7 +3711,25 @@ class IslandOverlayController(private val context: Context) {
      */
     private fun onPinToggle() {
         val event = currentEvent.value ?: return
-        currentEvent.value = event.copy(pinned = !event.pinned)
+        val toggled = event.copy(pinned = !event.pinned)
+        currentEvent.value = toggled
+        if (isSamsungStyle) {
+            val active = samsungStack.value.activeEntry
+            if (active != null) {
+                val nextDeadline = if (toggled.pinned) {
+                    null
+                } else if (isLiveTileEvent(toggled)) {
+                    null
+                } else {
+                    System.currentTimeMillis() + behaviourState.value.normalDurationSeconds * 1_000L
+                }
+                samsungStack.value = samsungStack.value.replaceActive {
+                    it.copy(event = toggled, deadlineMs = nextDeadline)
+                }
+                scheduleSamsungExpiry(active.slotKey, nextDeadline)
+            }
+            return
+        }
         scheduleDismiss()
     }
 
@@ -2687,7 +3739,7 @@ class IslandOverlayController(private val context: Context) {
         // ends the timer, so dismiss the pill right away for instant feedback — like a call's hang-up —
         // rather than letting it linger until the removed notification trips the auto-dismiss timer.
         // The others (Pause / Resume / Add 1 min) only change a running timer, so keep the pill up.
-        if (currentEvent.value?.timer != null) {
+        if (currentEvent.value?.timer != null || currentEvent.value?.navigation != null) {
             if (action.destructive) dismissIsland()
             action.intent?.let(::sendPendingIntent)
             return
@@ -2762,6 +3814,40 @@ class IslandOverlayController(private val context: Context) {
         restoreSlotsOnCollapse = false
         forcedExpanded.value = null
         expanded = false
+        if (isAppleMode) {
+            val now = SystemClock.elapsedRealtime()
+            val vm = appleState.toViewModel(now)
+            when (vm.presentation) {
+                AppleIslandPresentation.TRANSIENT -> {
+                    appleState = appleState.copy(activeTransient = null, activeTransientEndMs = 0L)
+                    dispatchApple(AppleEngineEvent.Tick(now), collapseOnChange = true)
+                }
+                AppleIslandPresentation.EXPANDED -> {
+                    dispatchApple(AppleEngineEvent.Collapse(now), collapseOnChange = true)
+                }
+                else -> {
+                    val targetId = vm.orderedActivities.getOrNull(appleCarouselOffset)?.id ?: vm.primary?.id
+                    if (targetId != null) {
+                        appleActiveIds.entries.removeAll { it.value == targetId }
+                        dispatchApple(
+                            AppleEngineEvent.End(id = targetId, revision = ++appleRevisionCounter, nowMs = now),
+                            collapseOnChange = true,
+                        )
+                    } else {
+                        currentEvent.value = null
+                        syncWindowSize()
+                    }
+                }
+            }
+            return
+        }
+        if (isSamsungStyle) {
+            val activeKey = samsungStack.value.activeEntry?.slotKey
+            if (activeKey != null) {
+                removeSamsungSlot(activeKey)
+                return
+            }
+        }
         // Whatever is parked in the bubble is already visible, so slide it into the pill rather than
         // clearing the island and waiting out the usual return delay, which would read as a stutter.
         if (promoteSatelliteCollapsed()) return
@@ -2788,8 +3874,8 @@ class IslandOverlayController(private val context: Context) {
      * and the tile is enabled.
      */
     private fun livePillToReturnTo(): IslandEvent? =
-        callPillToReturnTo() ?: musicPillToReturnTo() ?: timerPillToReturnTo() ?: lockPillToReturnTo()
-            ?: persistentPillToReturnTo()
+        callPillToReturnTo() ?: navigationPillToReturnTo() ?: musicPillToReturnTo() ?: timerPillToReturnTo()
+            ?: lockPillToReturnTo() ?: persistentPillToReturnTo()
 
     /** True while a live pill occupies either slot (so we never "return" on top of one). */
     private fun showingLiveTile(): Boolean =
@@ -2797,7 +3883,8 @@ class IslandOverlayController(private val context: Context) {
 
     /** Whether [event] is one of the live tiles, in whichever slot it happens to sit. */
     private fun isLiveTileEvent(event: IslandEvent?): Boolean = event?.let {
-        it.media != null || it.call != null || it.timer != null || (isDeviceLocked && it.id == lastLockEvent?.id) ||
+        it.media != null || it.call != null || it.navigation != null || it.timer != null ||
+            (isDeviceLocked && it.id == lastLockEvent?.id) ||
             it.id == persistentEvent?.id
     } == true
 
@@ -2810,8 +3897,16 @@ class IslandOverlayController(private val context: Context) {
         is CutoutSignal.Music -> packageName
         is CutoutSignal.Call -> packageName
         is CutoutSignal.Timer -> packageName
+        is CutoutSignal.Navigation -> packageName
         is CutoutSignal.System -> null
         is CutoutSignal.SystemEnded -> null
+    }
+
+    private fun navigationPillToReturnTo(): IslandEvent? {
+        if (showingLiveTile()) return null
+        if (!navigationActive || !behaviourState.value.amapNavigationEnabled) return null
+        if (shouldHideForNavigationApp()) return null
+        return lastNavigationEvent?.copy(initiallyExpanded = false)
     }
 
     /**

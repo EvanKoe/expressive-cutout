@@ -84,6 +84,8 @@ fun SettingsTab(
     onOpenTile: (DynamicTile) -> Unit,
     onOpenApps: () -> Unit,
     onOpenBehaviour: () -> Unit,
+    onOpenBehaviourLegacy: () -> Unit,
+    onOpenBehaviourApple: () -> Unit,
     onOpenGestures: () -> Unit,
     onOpenShowsWhenEmpty: () -> Unit,
     onOpenAnimation: () -> Unit,
@@ -165,7 +167,14 @@ fun SettingsTab(
             SettingsRoute.Apps -> AppsScreen(viewModel, contentPadding)
             SettingsRoute.DynamicTileDetail ->
                 selectedTile?.let { TileSettingsScreen(it, viewModel, contentPadding) }
-            SettingsRoute.Behaviour -> BehaviourScreen(viewModel, contentPadding, onOpenShowsWhenEmpty)
+            SettingsRoute.Behaviour -> BehaviourScreen(
+                viewModel = viewModel,
+                contentPadding = contentPadding,
+                onOpenLegacy = onOpenBehaviourLegacy,
+                onOpenApple = onOpenBehaviourApple,
+            )
+            SettingsRoute.BehaviourLegacy -> LegacyBehaviourScreen(viewModel, contentPadding, onOpenShowsWhenEmpty)
+            SettingsRoute.BehaviourApple -> AppleBehaviourScreen(viewModel, contentPadding)
             SettingsRoute.Gestures -> GestureScreen(viewModel, contentPadding)
             SettingsRoute.ShowsWhenEmpty -> ShowsWhenEmptyScreen(viewModel, contentPadding)
             SettingsRoute.Animation -> AnimationScreen(viewModel, contentPadding)
@@ -193,7 +202,7 @@ fun SettingsTab(
 
 /** The screens reachable from the Settings tab. Hoisted to MainScreen so the bottom bar can
  *  switch to a back pill on the detail screens. */
-enum class SettingsRoute { List, SizePosition, DynamicTiles, DynamicTileDetail, Apps, Behaviour, Gestures, ShowsWhenEmpty, Animation, Appearance, Background, ContentColors, ActionButtons, DismissWindow, Shizuku, PermissionDot, SystemEvents, EventDetail }
+enum class SettingsRoute { List, SizePosition, DynamicTiles, DynamicTileDetail, Apps, Behaviour, BehaviourLegacy, BehaviourApple, Gestures, ShowsWhenEmpty, Animation, Appearance, Background, ContentColors, ActionButtons, DismissWindow, Shizuku, PermissionDot, SystemEvents, EventDetail }
 
 /**
  * The screen that back navigation returns to. Most detail screens go straight back to the list,
@@ -205,7 +214,8 @@ val SettingsRoute.parent: SettingsRoute
         SettingsRoute.DismissWindow ->
             SettingsRoute.Appearance
         SettingsRoute.DynamicTileDetail -> SettingsRoute.DynamicTiles
-        SettingsRoute.ShowsWhenEmpty -> SettingsRoute.Behaviour
+        SettingsRoute.BehaviourLegacy, SettingsRoute.BehaviourApple -> SettingsRoute.Behaviour
+        SettingsRoute.ShowsWhenEmpty -> SettingsRoute.BehaviourLegacy
         SettingsRoute.PermissionDot -> SettingsRoute.Shizuku
         SettingsRoute.EventDetail -> SettingsRoute.SystemEvents
         else -> SettingsRoute.List
@@ -215,10 +225,11 @@ val SettingsRoute.parent: SettingsRoute
 val SettingsRoute.depth: Int
     get() = when (this) {
         SettingsRoute.List -> 0
+        SettingsRoute.ShowsWhenEmpty -> 3
         SettingsRoute.Background, SettingsRoute.ContentColors, SettingsRoute.ActionButtons,
         SettingsRoute.DismissWindow,
-        SettingsRoute.DynamicTileDetail, SettingsRoute.ShowsWhenEmpty, SettingsRoute.PermissionDot,
-        SettingsRoute.EventDetail -> 2
+        SettingsRoute.DynamicTileDetail, SettingsRoute.BehaviourLegacy, SettingsRoute.BehaviourApple,
+        SettingsRoute.PermissionDot, SettingsRoute.EventDetail -> 2
         else -> 1
     }
 

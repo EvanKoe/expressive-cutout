@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import com.ekoehler.expressivecutout.core.ActiveNavigationBus
 import com.ekoehler.expressivecutout.core.CutoutSignal
 import com.ekoehler.expressivecutout.core.IslandEventBus
 import com.ekoehler.expressivecutout.core.MediaArt
@@ -32,6 +33,7 @@ import com.ekoehler.expressivecutout.core.RunningTimerBus
 import com.ekoehler.expressivecutout.data.BehaviourPreferences
 import com.ekoehler.expressivecutout.data.BehaviourSettings
 import com.ekoehler.expressivecutout.events.CallNotificationParser
+import com.ekoehler.expressivecutout.events.NavigationNotificationParser
 import com.ekoehler.expressivecutout.events.TimerNotificationParser
 import com.ekoehler.expressivecutout.overlay.NotificationHeaderResolver
 import com.ekoehler.expressivecutout.system.AppLocale
@@ -90,6 +92,12 @@ class CutoutNotificationListenerService : NotificationListenerService() {
      * [currentCallKey].
      */
     private var currentTimerKey: String? = null
+
+    /**
+     * Key of the ongoing navigation notification (e.g. Amap driving/walking/cycling) currently
+     * driving [ActiveNavigationBus]. Mirrors [currentTimerKey].
+     */
+    private var currentNavigationKey: String? = null
 
     /**
      * Key of the media notification the current album cover was lifted from, so the cover is
@@ -187,6 +195,7 @@ class CutoutNotificationListenerService : NotificationListenerService() {
         _bound.value = true
         observeBehaviour()
         seedMediaArt()
+        seedActiveNavigation()
         publishUnreadCounts()
         // Registered up front, not when a call starts: a dialer's leftover call notification has to
         // be recognisable as stale on the very first post we see of it.
@@ -207,14 +216,25 @@ class CutoutNotificationListenerService : NotificationListenerService() {
         active.sortedBy { it.postTime }.forEach { it.publishMediaArt() }
     }
 
-    /**
-     * Clears the published state when the framework unbinds the listener, which is what
-     * [MainActivity] watches to know a rebind is needed.
-     */
+    /** Recovers an already-running Amap/navigation notification after a service bind/rebind (T15). */
+    private fun seedActiveNavigation() {
+        val active = runCatching { activeNotifications }.getOrNull() ?: return
+        val nav = active.sortedByDescending { it.postTime }
+            .firstOrNull { NavigationNotificationParser.isNavigation(it, this) }
+        if (nav != null) {
+            handleNavigation(nav)
+        } else {
+            currentNavigationKey = null
+            ActiveNavigationBus.update(null)
+        }
+    }
+
     override fun onListenerDisconnected() {
         if (instance === this) instance = null
         _bound.value = false
         _unreadCounts.value = UnreadCounts()
+        currentNavigationKey = null
+        ActiveNavigationBus.update(null)
     }
 
     /**
@@ -225,6 +245,8 @@ class CutoutNotificationListenerService : NotificationListenerService() {
         if (instance === this) instance = null
         _bound.value = false
         _unreadCounts.value = UnreadCounts()
+        currentNavigationKey = null
+        ActiveNavigationBus.update(null)
         // Drop the effects mute by hand before the job that would have done it dies with the scope:
         // a fetch-back caught mid-flight by a teardown must not leave the device silent.
         if (mutedReturns > 0) setEffectsMuted(false)
@@ -569,6 +591,11 @@ class CutoutNotificationListenerService : NotificationListenerService() {
             return
         }
 
+        if (NavigationNotificationParser.isNavigation(notification, this)) {
+            handleNavigation(notification)
+            return
+        }
+
         // Unlike the two branches above, this one doesn't return: album art has to reach the music
         // tile even for a notification that goes on to be filtered out and never becomes a pill.
         notification.publishMediaArt()
@@ -697,6 +724,11 @@ class CutoutNotificationListenerService : NotificationListenerService() {
         if (sbn?.key != null && sbn.key == currentMediaArtKey) {
             currentMediaArtKey = null
             MediaArtBus.update(null)
+        }
+        // Clears navigation live activity when navigation ends or its ongoing notification leaves
+        if (sbn?.key != null && sbn.key == currentNavigationKey) {
+            currentNavigationKey = null
+            ActiveNavigationBus.update(null)
         }
         super.onNotificationRemoved(sbn)
         publishUnreadCounts(runCatching { currentRanking }.getOrNull())
@@ -886,6 +918,31 @@ class CutoutNotificationListenerService : NotificationListenerService() {
                     key = sbn.key,
                     contentIntent = sbn.notification.contentIntent,
                     actions = timer.actions,
+                ),
+            )
+        }
+    }
+
+    /**
+     * Drives the live navigation tile (Amap driving/walking/cycling & standard CATEGORY_NAVIGATION):
+     * updates [ActiveNavigationBus] silently on every turn/distance tick, and emits
+     * [CutoutSignal.Navigation] only when a navigation session first starts or switches key.
+     */
+    private fun handleNavigation(sbn: StatusBarNotification) {
+        val parsed = NavigationNotificationParser.parse(sbn, this)
+        val firstAppearance = sbn.key != currentNavigationKey || ActiveNavigationBus.state.value == null
+        currentNavigationKey = sbn.key
+        ActiveNavigationBus.update(parsed)
+        if (firstAppearance) {
+            IslandEventBus.emit(
+                CutoutSignal.Navigation(
+                    packageName = parsed.packageName,
+                    title = parsed.title,
+                    subtitle = parsed.subtitle,
+                    compactCue = parsed.compactCue,
+                    key = parsed.notificationKey,
+                    contentIntent = parsed.contentIntent,
+                    actions = parsed.actions,
                 ),
             )
         }

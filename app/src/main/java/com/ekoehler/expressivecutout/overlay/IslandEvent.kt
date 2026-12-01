@@ -133,6 +133,11 @@ data class IslandEvent(
      */
     val timer: TimerTileOptions? = null,
     /**
+     * When non-null this is a live turn-by-turn navigation tile (e.g. Amap driving/walking/cycling).
+     * Live distance/turn refreshes stream from [com.ekoehler.expressivecutout.core.ActiveNavigationBus].
+     */
+    val navigation: NavigationTileOptions? = null,
+    /**
      * Contains the progress of this notification if it is a progress one.
      * Is null otherwise
      */
@@ -162,6 +167,11 @@ data class IslandEvent(
     val actionIntentAction: String? = null,
     /** Optional URI data to attach to [actionIntentAction]. */
     val actionIntentUri: String? = null,
+)
+
+/** Marker carrying the navigation app package for a live navigation tile (e.g. Amap). */
+data class NavigationTileOptions(
+    val packageName: String,
 )
 
 /** Which parts of the timer tile to render (and how its buttons look), per the tile's settings. */
@@ -299,6 +309,6 @@ fun IslandEvent.usesTinyCutout(callOngoing: Boolean): Boolean =
  * two can't drift apart and leave the dots drawn outside the window that has to contain them.
  */
 fun IslandEvent.hasCollapsedTrailingContent(): Boolean =
-    timer != null || progressData != null ||
+    timer != null || navigation != null || progressData != null ||
         (media?.rightButton == true && !media.miniPlayer) ||
         trailingText != null || hotspot?.badge != null

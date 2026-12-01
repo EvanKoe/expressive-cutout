@@ -270,6 +270,12 @@
 
     <!-- Appearance tab -->
     <string name="appearance_section_title">Appearance</string>
+    <string name="appearance_island_style_title">Island style</string>
+    <string name="appearance_island_style_desc">Choose between the customisable default island and the original Samsung Now Bar look with One UI Squircle icons and dynamic concentric stack arcs.</string>
+    <string name="appearance_island_style_standard">Default</string>
+    <string name="appearance_island_style_samsung">Original Samsung</string>
+    <string name="appearance_samsung_always_arcs_title">Show side arcs for single activity</string>
+    <string name="appearance_samsung_always_arcs_desc">Show decorative concentric arcs on both sides even when only one activity is active. When off, arcs appear dynamically only for multiple live activities.</string>
     <string name="appearance_shadow_title">Shadow</string>
     <string name="appearance_shadow_desc">Cast a soft shadow beneath the island.</string>
     <string name="appearance_page_transition_title">Page transition</string>
@@ -498,6 +504,29 @@
 
     <!-- Behaviour tab -->
     <string name="behaviour_title">Behaviour</string>
+    <string name="behaviour_mode_intro">Choose one active behaviour engine. Switching automatically turns off the other while keeping your chosen island appearance unchanged.</string>
+    <string name="behaviour_mode_active_badge">Active</string>
+    <string name="behaviour_mode_legacy_title">Original settings</string>
+    <string name="behaviour_mode_legacy_desc">Use the original customisable cutout rules and switches. Selecting this turns off Apple Dynamic Island behaviour.</string>
+    <string name="behaviour_mode_legacy_enter">Open original settings</string>
+    <string name="behaviour_mode_apple_title">Apple Dynamic Island</string>
+    <string name="behaviour_mode_apple_desc">Live Activity scheduling (Call &gt; Amap Nav &gt; Timer &gt; Media), independent transient channel, tap to open app and long-press to expand. Selecting this turns off original behaviour.</string>
+    <string name="behaviour_mode_apple_enter">Configure Apple logic &amp; Amap</string>
+    <string name="behaviour_legacy_enable_title">Use original behaviour</string>
+    <string name="behaviour_legacy_enable_desc">Keep original rules active and turn off Apple Dynamic Island behaviour.</string>
+    <string name="behaviour_apple_enable_title">Use Apple Dynamic Island behaviour</string>
+    <string name="behaviour_apple_enable_desc">Run priority Live Activity scheduling and Apple gestures; turns off original behaviour.</string>
+    <string name="behaviour_apple_rules_title">Apple behaviour rules</string>
+    <string name="behaviour_apple_rules_priority">Priority: Call (100) &gt; Amap Nav (90) &gt; Recording (80) &gt; Timer (70) &gt; Playing Media (60) &gt; Progress (50) &gt; Paused Media (30).</string>
+    <string name="behaviour_apple_rules_gestures">Gestures: Tap opens the active app (background task keeps running); long-press expands details &amp; controls; tap outside or swipe up collapses.</string>
+    <string name="behaviour_apple_long_press_label">Long-press expand delay</string>
+    <string name="behaviour_apple_debounce_label">Primary switch debounce</string>
+    <string name="behaviour_amap_summary_title">Amap navigation optimised for Samsung</string>
+    <string name="behaviour_amap_summary_desc">Supports driving, walking, and cycling live navigation notifications with automatic foreground hide and silent in-place distance updates.</string>
+    <string name="behaviour_amap_nav_title">Amap live navigation</string>
+    <string name="behaviour_amap_nav_desc">Surface Amap driving, walking, and cycling navigation on the island with turn arrow and compact distance cue.</string>
+    <string name="behaviour_amap_hide_fg_title">Auto-hide while Amap is open</string>
+    <string name="behaviour_amap_hide_fg_desc">Hide the navigation pill while viewing Amap in the foreground and pop it back immediately when switching to another app, just like iPhone.</string>
     <string name="animation_title">Animations</string>
     <string name="settings_animation_subtitle">Tune how fast the cutout animates</string>
     <string name="behaviour_vibrateOnTap_title">Haptic feedback</string>

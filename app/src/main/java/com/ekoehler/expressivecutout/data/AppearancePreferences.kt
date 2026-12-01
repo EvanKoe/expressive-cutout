@@ -31,6 +31,8 @@ private val Context.appearanceDataStore: DataStore<Preferences> by preferencesDa
  * radii round the sliding island itself, and a null one follows the expanded cutout's own corner.
  */
 data class AppearanceSettings(
+    val islandStyle: IslandStyle = DEFAULT_ISLAND_STYLE,
+    val samsungAlwaysShowSideArcs: Boolean = DEFAULT_SAMSUNG_ALWAYS_SHOW_SIDE_ARCS,
     val shadowEnabled: Boolean = DEFAULT_SHADOW_ENABLED,
     val strokeEnabled: Boolean = DEFAULT_STROKE_ENABLED,
     val strokeWidthDp: Int = DEFAULT_STROKE_WIDTH_DP,
@@ -68,6 +70,8 @@ data class AppearanceSettings(
     val dismissCornerBottomRightDp: Int? = null,
 ) {
     companion object {
+        val DEFAULT_ISLAND_STYLE = IslandStyle.STANDARD
+        const val DEFAULT_SAMSUNG_ALWAYS_SHOW_SIDE_ARCS = false
         const val DEFAULT_SHADOW_ENABLED = true
         const val DEFAULT_STROKE_ENABLED = false
         const val DEFAULT_STROKE_WIDTH_DP = 2
@@ -123,6 +127,10 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
 
     val settings: Flow<AppearanceSettings> = context.appearanceDataStore.data.map { prefs ->
         AppearanceSettings(
+            islandStyle = IslandStyle.deserialize(prefs[ISLAND_STYLE])
+                ?: AppearanceSettings.DEFAULT_ISLAND_STYLE,
+            samsungAlwaysShowSideArcs = prefs[SAMSUNG_ALWAYS_SHOW_SIDE_ARCS]
+                ?: AppearanceSettings.DEFAULT_SAMSUNG_ALWAYS_SHOW_SIDE_ARCS,
             shadowEnabled = prefs[SHADOW_ENABLED] ?: AppearanceSettings.DEFAULT_SHADOW_ENABLED,
             strokeEnabled = prefs[STROKE_ENABLED] ?: AppearanceSettings.DEFAULT_STROKE_ENABLED,
             strokeWidthDp = (prefs[STROKE_WIDTH] ?: AppearanceSettings.DEFAULT_STROKE_WIDTH_DP)
@@ -177,6 +185,8 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
     override suspend fun toJson(): String {
         val s = settings.first()
         return JSONObject().apply {
+            put("islandStyle", s.islandStyle.name)
+            put("samsungAlwaysShowSideArcs", s.samsungAlwaysShowSideArcs)
             put("shadowEnabled", s.shadowEnabled)
             put("strokeEnabled", s.strokeEnabled)
             put("strokeWidthDp", s.strokeWidthDp)
@@ -223,6 +233,12 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
     override suspend fun fromJson(json: String) {
         val obj = JSONObject(json)
         context.appearanceDataStore.edit {
+            if (obj.has("islandStyle")) {
+                IslandStyle.deserialize(obj.optString("islandStyle"))?.let { style -> it[ISLAND_STYLE] = style.name }
+            }
+            if (obj.has("samsungAlwaysShowSideArcs")) {
+                it[SAMSUNG_ALWAYS_SHOW_SIDE_ARCS] = obj.getBoolean("samsungAlwaysShowSideArcs")
+            }
             if (obj.has("shadowEnabled")) it[SHADOW_ENABLED] = obj.getBoolean("shadowEnabled")
             if (obj.has("strokeEnabled")) it[STROKE_ENABLED] = obj.getBoolean("strokeEnabled")
             if (obj.has("strokeWidthDp")) it[STROKE_WIDTH] = obj.getInt("strokeWidthDp")
@@ -307,6 +323,14 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
     ) {
         if (!obj.has(field)) return
         if (obj.isNull(field)) remove(key) else this[key] = obj.getInt(field).coerceIn(CORNER_RANGE)
+    }
+
+    suspend fun setIslandStyle(style: IslandStyle) = context.appearanceDataStore.edit {
+        it[ISLAND_STYLE] = style.name
+    }
+
+    suspend fun setSamsungAlwaysShowSideArcs(enabled: Boolean) = context.appearanceDataStore.edit {
+        it[SAMSUNG_ALWAYS_SHOW_SIDE_ARCS] = enabled
     }
 
     suspend fun setShadowEnabled(enabled: Boolean) = context.appearanceDataStore.edit {
@@ -483,6 +507,8 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
         /** The radii the corner sliders offer, shared by the store's clamping. */
         val CORNER_RANGE = IslandDimensions.MIN_CORNER_DP..IslandDimensions.MAX_CORNER_DP
 
+        val ISLAND_STYLE = stringPreferencesKey("island_style")
+        val SAMSUNG_ALWAYS_SHOW_SIDE_ARCS = booleanPreferencesKey("samsung_always_show_side_arcs")
         val SHADOW_ENABLED = booleanPreferencesKey("shadow_enabled")
         val STROKE_ENABLED = booleanPreferencesKey("stroke_enabled")
         val STROKE_WIDTH = intPreferencesKey("stroke_width_dp")

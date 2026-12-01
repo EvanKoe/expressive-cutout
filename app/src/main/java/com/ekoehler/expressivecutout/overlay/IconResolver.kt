@@ -6,6 +6,7 @@ import android.graphics.drawable.AdaptiveIconDrawable
 import android.net.Uri
 import android.os.Build
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.ui.graphics.Color
@@ -21,6 +22,7 @@ import com.ekoehler.expressivecutout.data.AppearanceSettings
 import com.ekoehler.expressivecutout.data.CutoutColor
 import com.ekoehler.expressivecutout.data.DynamicRole
 import com.ekoehler.expressivecutout.data.IconSource
+import com.ekoehler.expressivecutout.data.IslandStyle
 import com.ekoehler.expressivecutout.data.MusicTileSettings
 import com.ekoehler.expressivecutout.data.PhoneTileSettings
 import com.ekoehler.expressivecutout.data.TimerTileSettings
@@ -100,6 +102,7 @@ class IconResolver(private val context: Context) {
             is CutoutSignal.Music -> signal.packageName
             is CutoutSignal.Call -> signal.packageName
             is CutoutSignal.Timer -> signal.packageName
+            is CutoutSignal.Navigation -> signal.packageName
             is CutoutSignal.System -> null
             is CutoutSignal.SystemEnded -> null
         }
@@ -129,6 +132,7 @@ class IconResolver(private val context: Context) {
             is CutoutSignal.Music -> resolveMusic(signal, signal.packageName, appColor, musicSettings)
             is CutoutSignal.Call -> resolveCall(signal, signal.packageName, appColor, phoneSettings)
             is CutoutSignal.Timer -> resolveTimer(signal, signal.packageName, appColor, timerSettings)
+            is CutoutSignal.Navigation -> resolveNavigation(signal, signal.packageName, appColor, appearance)
             is CutoutSignal.SystemEnded -> error("SystemEnded is consumed by the controller, never resolved")
         }
     }
@@ -142,7 +146,10 @@ class IconResolver(private val context: Context) {
         dynamicEventColorOpacity: Float,
         appearance: AppearanceSettings,
     ): IslandEvent {
-        val icon = signal.notificationIcon(appearance.preferDynamicIconColor)
+        val icon = signal.notificationIcon(
+            preferDynamicColor = appearance.preferDynamicIconColor,
+            samsungStyle = appearance.islandStyle == IslandStyle.SAMSUNG_NOW_BAR,
+        )
             ?: IslandIcon.Vector(Icons.Rounded.Notifications)
 
         val title = signal.title?.takeIf { it.isNotBlank() }
@@ -200,8 +207,19 @@ class IconResolver(private val context: Context) {
      * 2. The notification's small glyph, drawn in the badge's ink.
      * 3. The app's full-color launcher icon from the package manager.
      */
-    private fun CutoutSignal.Notification.notificationIcon(preferDynamicColor: Boolean): IslandIcon? {
+    private fun CutoutSignal.Notification.notificationIcon(
+        preferDynamicColor: Boolean,
+        samsungStyle: Boolean = false,
+    ): IslandIcon? {
         val appDrawable = runCatching { context.packageManager.getApplicationIcon(packageName) }.getOrNull()
+        if (samsungStyle && !preferDynamicColor) {
+            // Samsung Now Bar displays 3rd-party notifications with the posting app's full-bleed
+            // launcher icon clipped directly into the One UI Squircle mask.
+            appDrawable?.let { return IslandIcon.Raster(it.toFullBleedImageBitmap(), tint = false) }
+            largeIcon?.loadImageBitmapOrNull(context)?.let { return IslandIcon.Raster(it, tint = false) }
+            smallIcon?.loadImageBitmapOrNull(context)?.let { return IslandIcon.Raster(it, tint = true) }
+            return null
+        }
         if (preferDynamicColor) {
             smallIcon?.loadImageBitmapOrNull(context)?.let { return IslandIcon.Raster(it, tint = true) }
             val monochrome = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -385,6 +403,54 @@ class IconResolver(private val context: Context) {
                 resetColor = settings.resetColor,
                 addButtonColor = settings.addButtonColor,
             ),
+        )
+    }
+
+    /**
+     * Turns a live turn-by-turn navigation signal (Amap driving/walking/cycling or standard
+     * CATEGORY_NAVIGATION) into a renderable [IslandEvent]. Uses the navigation app's full-bleed
+     * icon when no live turn arrow is published, while [DynamicIsland] observes [ActiveNavigationBus]
+     * for live turn-arrow and compact distance updates without re-popping the pill.
+     */
+    private fun resolveNavigation(
+        signal: CutoutSignal.Navigation,
+        packageName: String,
+        appColor: Color?,
+        appearance: AppearanceSettings,
+    ): IslandEvent {
+        val appName = NotificationHeaderResolver.resolveAppName(context, packageName)
+        val appDrawable = runCatching { context.packageManager.getApplicationIcon(packageName) }.getOrNull()
+        val fallbackIcon: IslandIcon = if (appDrawable != null && !appearance.preferDynamicIconColor) {
+            val bitmap = if (appearance.islandStyle == IslandStyle.SAMSUNG_NOW_BAR) {
+                appDrawable.toFullBleedImageBitmap()
+            } else {
+                appDrawable.toImageBitmap()
+            }
+            IslandIcon.Raster(bitmap, tint = false)
+        } else {
+            IslandIcon.Vector(Icons.Rounded.Navigation)
+        }
+        return IslandEvent(
+            id = idGenerator.incrementAndGet(),
+            icon = fallbackIcon,
+            label = signal.title,
+            detail = signal.subtitle,
+            appName = appName,
+            postTimeMs = NotificationHeaderResolver.resolvePostTimeMs(0L),
+            accent = Color(0xFF2B7CFF),
+            packageName = packageName,
+            appColor = appColor ?: Color(0xFF2B7CFF),
+            contentIntent = signal.contentIntent,
+            trailingText = signal.compactCue,
+            // Deliberately no notificationKey: dismissing/collapsing the pill never cancels Amap's ongoing navigation.
+            actions = signal.actions.map { action ->
+                IslandAction(
+                    label = action.title,
+                    intent = action.intent,
+                    destructive = action.title.contains("结束") || action.title.contains("退出") || action.title.contains("停止"),
+                )
+            },
+            navigation = NavigationTileOptions(packageName = packageName),
         )
     }
 

@@ -152,6 +152,21 @@ sealed interface CutoutSignal {
         val contentIntent: PendingIntent? = null,
         val actions: List<Notification.Action> = emptyList(),
     ) : CutoutSignal
+
+    /**
+     * Turn-by-turn navigation is active (optimised for Amap / 高德地图 driving, walking, cycling).
+     * Live distance/turn updates stream through [ActiveNavigationBus] so the pill updates silently
+     * in place without re-triggering pop animations or notification alerts.
+     */
+    data class Navigation(
+        val packageName: String,
+        val title: String,
+        val subtitle: String? = null,
+        val compactCue: String,
+        val key: String? = null,
+        val contentIntent: PendingIntent? = null,
+        val actions: List<Notification.Action> = emptyList(),
+    ) : CutoutSignal
 }
 
 /**

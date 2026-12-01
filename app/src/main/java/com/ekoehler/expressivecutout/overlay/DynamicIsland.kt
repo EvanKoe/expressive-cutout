@@ -66,6 +66,7 @@ import androidx.compose.material.icons.rounded.CallEnd
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.HourglassBottom
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.Pause
@@ -176,6 +177,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.ekoehler.expressivecutout.R
+import com.ekoehler.expressivecutout.core.ActiveNavigationBus
 import com.ekoehler.expressivecutout.core.CallAudioBus
 import com.ekoehler.expressivecutout.core.MediaArtBus
 import com.ekoehler.expressivecutout.core.MediaLike
@@ -209,6 +211,7 @@ import com.ekoehler.expressivecutout.data.CALL_MAX_WIDTH_PERCENT
 import com.ekoehler.expressivecutout.data.CALL_MIN_WIDTH_PERCENT
 import com.ekoehler.expressivecutout.data.IslandDimensions
 import com.ekoehler.expressivecutout.data.IslandLayout
+import com.ekoehler.expressivecutout.data.IslandStyle
 import com.ekoehler.expressivecutout.data.asCallCutout
 import com.ekoehler.expressivecutout.data.asSplitCallCutout
 import com.ekoehler.expressivecutout.data.asTinyCutout
@@ -229,6 +232,7 @@ import com.ekoehler.expressivecutout.ui.components.ROBOTO_FLEX_DEFAULT_WIDTH
 import com.ekoehler.expressivecutout.ui.components.ROBOTO_FLEX_MAX_WIDTH
 import com.ekoehler.expressivecutout.ui.components.WavyProgressBar
 import com.ekoehler.expressivecutout.ui.components.rememberRobotoFlexFamily
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -564,6 +568,13 @@ fun DynamicIsland(
     satellite: IslandEvent? = null,
     satellitePosition: SatellitePosition = SatellitePosition.RIGHT,
     onSatelliteClick: () -> Unit = {},
+    /** Samsung Now Bar stacked-card side arc indicators: true iff sibling live activities exist on that side. */
+    samsungHasLeftArc: Boolean = false,
+    samsungHasRightArc: Boolean = false,
+    onSamsungCycle: (Int) -> Unit = {},
+    /** When true, runs Apple Dynamic Island gesture semantics: tap opens app, long-press expands. */
+    appleBehaviourMode: Boolean = false,
+    appleLongPressMs: Int = BehaviourSettings.DEFAULT_APPLE_LONG_PRESS_MS,
     onEmptyClick: () -> Unit = {},
     onCenterShortcut: (CenterShortcut) -> Unit = {},
     onExpandedChange: (Boolean) -> Unit,
@@ -669,8 +680,9 @@ fun DynamicIsland(
 
     // Collapsing mid-swipe would shrink the island while it is translated aside, leaving a stray
     // half-faded pill on the edge of the screen; the timer restarts once it springs back.
-    LaunchedEffect(tapExpanded, forcedExpanded, autoCollapse, autoCollapseMs, replying, confirmingSent, centerInteraction, sliding) {
-        if (forcedExpanded == null && tapExpanded && autoCollapse && !replying && !confirmingSent && !sliding) {
+    // In Apple Dynamic Island mode, an expanded card stays open until the user collapses it or its activity ends (T06/T07).
+    LaunchedEffect(tapExpanded, forcedExpanded, autoCollapse, autoCollapseMs, replying, confirmingSent, centerInteraction, sliding, appleBehaviourMode) {
+        if (!appleBehaviourMode && forcedExpanded == null && tapExpanded && autoCollapse && !replying && !confirmingSent && !sliding) {
             delay(autoCollapseMs)
             tapExpanded = false
         }
@@ -877,7 +889,14 @@ fun DynamicIsland(
     // progress tick, a timer second) and gets a fresh id each time, which would re-pop constantly.
     // A notification's key survives its own updates, and a tile's label survives its lifetime.
     val iconPop = remember { Animatable(1f) }
-    val iconPopKey = event?.let { it.notificationKey ?: it.label }
+    val iconPopKey = event?.let {
+        when {
+            it.navigation != null -> "nav:${it.navigation.packageName}"
+            it.timer != null -> "timer:${it.packageName ?: it.label}"
+            it.media != null -> "media:${it.packageName ?: it.label}"
+            else -> it.notificationKey ?: it.label
+        }
+    }
     LaunchedEffect(iconPopKey) {
         if (iconPopKey != null) motion.popIn(iconPop)
     }
@@ -945,11 +964,14 @@ fun DynamicIsland(
         0
     }
 
+    val isSamsungStyle = appearance.islandStyle == IslandStyle.SAMSUNG_NOW_BAR
+    val isSamsungCompact = isSamsungStyle && !isExpanded && !isCall && !isStickToCamera
+
     // With a bubble up, the pair shares the normal cutout's width rather than growing past it: the
     // pill gives up the bubble's diameter plus the gap, and the two together still span exactly the
     // width the user chose. Both the width and the offset below animate, so the pill visibly makes
     // room rather than jumping.
-    val satelliteSharing = satellite != null && !isExpanded && !isCall && !isStickToCamera &&
+    val satelliteSharing = !isSamsungStyle && satellite != null && !isExpanded && !isCall && !isStickToCamera &&
         !isTiny
     val satelliteSplitDp = if (satelliteSharing) collapsed.heightDp + SATELLITE_GAP_DP else 0
     // The pair stays centred on the span the pill had to itself, so the pill's own centre steps away
@@ -1030,7 +1052,7 @@ fun DynamicIsland(
     // held at zero while one is up. That is also what makes the morph out of a notch continuous: the
     // top corners open from nothing exactly as the ears pull in, instead of snapping to a radius
     // that was animating unseen underneath them.
-    val notched = dims.isNotch
+    val notched = dims.isNotch && !isSamsungCompact
     fun topCorner(corner: Dp) = if (notched) 0.dp else corner
 
     // Stuck to the camera the island runs down the side of the screen, so a notch there flares into
@@ -1042,35 +1064,35 @@ fun DynamicIsland(
     }
 
     val topLeft by animateDpAsState(
-        if (isStickToCamera) cornerRadius
+        if (isStickToCamera || isSamsungCompact) cornerRadius
         else topCorner(innerCorner(appearance.dismissCornerTopLeftDp, dims.cornerTopLeftDp)),
         spec, label = "cornerTL"
     )
     val topRight by animateDpAsState(
-        if (isStickToCamera) cornerRadius
+        if (isStickToCamera || isSamsungCompact) cornerRadius
         else topCorner(innerCorner(appearance.dismissCornerTopRightDp, dims.cornerTopRightDp)),
         spec, label = "cornerTR"
     )
     val bottomLeft by animateDpAsState(
-        if (isStickToCamera) cornerRadius else innerCorner(appearance.dismissCornerBottomLeftDp, dims.cornerBottomLeftDp),
+        if (isStickToCamera || isSamsungCompact) cornerRadius else innerCorner(appearance.dismissCornerBottomLeftDp, dims.cornerBottomLeftDp),
         spec, label = "cornerBL"
     )
     val bottomRight by animateDpAsState(
-        if (isStickToCamera) cornerRadius else innerCorner(appearance.dismissCornerBottomRightDp, dims.cornerBottomRightDp),
+        if (isStickToCamera || isSamsungCompact) cornerRadius else innerCorner(appearance.dismissCornerBottomRightDp, dims.cornerBottomRightDp),
         spec, label = "cornerBR"
     )
 
     val windowTopLeft by animateDpAsState(
-        if (isStickToCamera) cornerRadius else topCorner(dims.cornerTopLeftDp.dp), spec, label = "windowCornerTL"
+        if (isStickToCamera || isSamsungCompact) cornerRadius else topCorner(dims.cornerTopLeftDp.dp), spec, label = "windowCornerTL"
     )
     val windowTopRight by animateDpAsState(
-        if (isStickToCamera) cornerRadius else topCorner(dims.cornerTopRightDp.dp), spec, label = "windowCornerTR"
+        if (isStickToCamera || isSamsungCompact) cornerRadius else topCorner(dims.cornerTopRightDp.dp), spec, label = "windowCornerTR"
     )
     val windowBottomLeft by animateDpAsState(
-        if (isStickToCamera) cornerRadius else dims.cornerBottomLeftDp.dp, spec, label = "windowCornerBL"
+        if (isStickToCamera || isSamsungCompact) cornerRadius else dims.cornerBottomLeftDp.dp, spec, label = "windowCornerBL"
     )
     val windowBottomRight by animateDpAsState(
-        if (isStickToCamera) cornerRadius else dims.cornerBottomRightDp.dp, spec, label = "windowCornerBR"
+        if (isStickToCamera || isSamsungCompact) cornerRadius else dims.cornerBottomRightDp.dp, spec, label = "windowCornerBR"
     )
     val flareTarget = if (notched) dims.notchFlareDp.dp else 0.dp
     // The ears are the one part of the silhouette with no counterpart in a plain pill, so there is
@@ -1159,6 +1181,26 @@ fun DynamicIsland(
         )
     }
 
+    val showSamsungArcs = isSamsungStyle && !emptyPill && !isExpanded && !isCall &&
+        !isStickToCamera && !isTiny && present
+    val (drawSamsungLeftArc, drawSamsungRightArc) = samsungSideArcVisibility(
+        hasLeftSibling = samsungHasLeftArc,
+        hasRightSibling = samsungHasRightArc,
+        alwaysShowForSingle = appearance.samsungAlwaysShowSideArcs,
+    )
+    val samsungLeftArcProgress by animateFloatAsState(
+        targetValue = if (showSamsungArcs && drawSamsungLeftArc) 1f else 0f,
+        animationSpec = motion.float(baseMs = 220),
+        label = "samsungLeftArc",
+    )
+    val samsungRightArcProgress by animateFloatAsState(
+        targetValue = if (showSamsungArcs && drawSamsungRightArc) 1f else 0f,
+        animationSpec = motion.float(baseMs = 220),
+        label = "samsungRightArc",
+    )
+    val samsungCanSwipeLeft = showSamsungArcs && samsungHasRightArc
+    val samsungCanSwipeRight = showSamsungArcs && samsungHasLeftArc
+
     val haptic = LocalHapticFeedback.current
 
     val hasEvent = event != null
@@ -1188,32 +1230,64 @@ fun DynamicIsland(
         val stickPaddingStart = if (isStickToCamera && !isRotation270) offsetYDp.dp else 0.dp
         val stickPaddingEnd = if (isStickToCamera && isRotation270) offsetYDp.dp else 0.dp
 
-        val islandShape = cornerShape(
-            revealTopLeft,
-            revealTopRight,
-            revealBottomLeft * slidBottomGrow,
-            revealBottomRight * slidBottomGrow,
-            revealFlare,
-            notchEdge,
-            slidEarLeft,
-            slidEarRight,
-        )
-        val windowShape = cornerShape(
-            revealWindowTopLeft,
-            revealWindowTopRight,
-            revealWindowBottomLeft,
-            revealWindowBottomRight,
-            revealFlare,
-            notchEdge,
-            revealEarLeft,
-            revealEarRight,
-        )
+        val useSamsungSquirclePill = isSamsungCompact && revealFlare <= 0.dp &&
+            slidEarLeft <= 0.dp && slidEarRight <= 0.dp && expandProgress < 0.05f
+        val islandShape = if (useSamsungSquirclePill) {
+            SamsungNowBarPillShape
+        } else {
+            cornerShape(
+                revealTopLeft,
+                revealTopRight,
+                revealBottomLeft * slidBottomGrow,
+                revealBottomRight * slidBottomGrow,
+                revealFlare,
+                notchEdge,
+                slidEarLeft,
+                slidEarRight,
+            )
+        }
+        val windowShape = if (useSamsungSquirclePill) {
+            SamsungNowBarPillShape
+        } else {
+            cornerShape(
+                revealWindowTopLeft,
+                revealWindowTopRight,
+                revealWindowBottomLeft,
+                revealWindowBottomRight,
+                revealFlare,
+                notchEdge,
+                revealEarLeft,
+                revealEarRight,
+            )
+        }
         // The expanded island stays truncated by the window even at rest, which is the whole point
         // of the mode; the collapsed pill only gets clipped mid-swipe, so a press can still widen it.
         val windowed = (windowDismiss && (isExpanded || sliding)) || windowSettling
         // The outline belongs to whichever shape the user actually sees the edge of.
         val outline = appearance.outlineStroke(surfaceColor, surfaceColor)
         val windowStroke = outline.takeIf { windowed }
+
+        // Original Samsung Now Bar stacked-card concentric side arcs: rendered concentrically around
+        // the pill's left/right semicircular endcaps whenever sibling live activities exist in the stack.
+        val arcsAlpha = ((reveal.value / 0.2f).coerceIn(0f, 1f)) * (1f - expandProgress) * hiddenPillAlpha
+        if ((samsungLeftArcProgress > 0.01f || samsungRightArcProgress > 0.01f) && arcsAlpha > 0.01f) {
+            val arcOverhang = samsungSideArcOverhangDp(collapsed.heightDp).dp
+            SamsungSideArcs(
+                pillWidth = revealWidth,
+                pillHeight = revealHeight,
+                overhang = arcOverhang,
+                leftProgress = samsungLeftArcProgress * arcsAlpha,
+                rightProgress = samsungRightArcProgress * arcsAlpha,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(x = offsetX, y = offsetY)
+                    .graphicsLayer {
+                        scaleX = boopScale.value
+                        scaleY = boopScale.value
+                        translationX = dismissOffsetX.value
+                    },
+            )
+        }
 
         Box(
             modifier = Modifier
@@ -1270,7 +1344,9 @@ fun DynamicIsland(
                             translationX = dismissOffsetX.value
                             val travel = abs(dismissOffsetX.value) / size.width.coerceAtLeast(1f)
                             val revealAlpha = (reveal.value / 0.2f).coerceIn(0f, 1f)
-                            val fade = if (windowDismiss) 1f else (1f - travel).coerceIn(0.25f, 1f)
+                            val isSamsungCarouselDrag = (dismissOffsetX.value < 0f && samsungCanSwipeLeft) ||
+                                (dismissOffsetX.value > 0f && samsungCanSwipeRight)
+                            val fade = if (windowDismiss || isSamsungCarouselDrag) 1f else (1f - travel).coerceIn(0.25f, 1f)
                             // The window layer fades everything inside it, so this must not fade twice.
                             val shownAlpha = if (windowed) 1f else fade * revealAlpha
                             // Hidden, not removed: the surface stays laid out so taps on the empty area still land.
@@ -1297,14 +1373,20 @@ fun DynamicIsland(
                             perform = performGesture,
                             onEmptyClick = onEmptyClick,
                             onActivate = onActivate,
+                            appleBehaviourMode = appleBehaviourMode,
+                            appleLongPressMs = appleLongPressMs,
                         )
                         .islandVerticalSwipe(
                             event = shownEvent,
                             forcedExpanded = forcedExpanded,
                             replying = replying,
                             emptyPill = emptyPill,
-                            upAction = if (isExpanded) expandedSwipeUp else normalSwipeUp,
-                            downAction = if (isExpanded) expandedSwipeDown else GestureAction.NONE,
+                            upAction = if (appleBehaviourMode) {
+                                if (isExpanded) GestureAction.SHRINK else GestureAction.NONE
+                            } else if (isExpanded) expandedSwipeUp else normalSwipeUp,
+                            downAction = if (appleBehaviourMode) {
+                                GestureAction.NONE
+                            } else if (isExpanded) expandedSwipeDown else GestureAction.NONE,
                             perform = performGesture,
                             isExpanded = isExpanded,
                             pullStretch = pullStretch,
@@ -1321,6 +1403,11 @@ fun DynamicIsland(
                             scope = scope,
                             dismissOffsetX = dismissOffsetX,
                             onDismiss = dismissIsland,
+                            samsungCanSwipeLeft = samsungCanSwipeLeft,
+                            samsungCanSwipeRight = samsungCanSwipeRight,
+                            onSamsungCycle = onSamsungCycle,
+                            haptic = haptic,
+                            vibrateOnTap = vibrateOnTap,
                         ),
                     shape = islandShape,
                     appearance = appearance,
@@ -1435,6 +1522,7 @@ fun DynamicIsland(
                                         trailingInsetDp = collapsedTrailingInsetDp,
                                         iconPop = iconPop,
                                         hotspot = hotspot,
+                                        samsungStyle = isSamsungStyle,
                                     )
                                 }
                             }
@@ -1590,12 +1678,19 @@ private fun Modifier.islandTapGestures(
     perform: (GestureAction) -> Unit,
     onEmptyClick: () -> Unit,
     onActivate: () -> Unit,
-): Modifier = pointerInput(forcedExpanded, isExpanded, replying, emptyPill, pressWidens, event?.id, tapAction, canActivate) {
+    appleBehaviourMode: Boolean = false,
+    appleLongPressMs: Int = BehaviourSettings.DEFAULT_APPLE_LONG_PRESS_MS,
+): Modifier = pointerInput(
+    forcedExpanded, isExpanded, replying, emptyPill, pressWidens, event?.id, tapAction, canActivate,
+    appleBehaviourMode, appleLongPressMs,
+) {
     if (forcedExpanded == true) return@pointerInput
 
     detectTapGestures(
         onPress = {
             if (replying) return@detectTapGestures
+            var expandedByLongPress = false
+            var longPressJob: Job? = null
 
             if (!isExpanded) {
                 scope.launch {
@@ -1605,9 +1700,22 @@ private fun Modifier.islandTapGestures(
                         boopScale.animateTo(0.96f, motion.boop())
                     }
                 }
+                // Apple Dynamic Island behaviour (DYNAMIC_ISLAND_SPEC Section 7):
+                // long press (~400ms) expands the active live activity; quick tap opens the app.
+                if (appleBehaviourMode && !emptyPill && !isNormalOnly && forcedExpanded == null) {
+                    longPressJob = scope.launch {
+                        delay(appleLongPressMs.toLong())
+                        expandedByLongPress = true
+                        if (vibrateOnTap) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        }
+                        tapExpanded.value = true
+                    }
+                }
             }
 
-            tryAwaitRelease()
+            val released = tryAwaitRelease()
+            longPressJob?.cancel()
 
             if (!isExpanded) {
                 scope.launch {
@@ -1618,8 +1726,24 @@ private fun Modifier.islandTapGestures(
                     }
                 }
             }
+
+            if (released && appleBehaviourMode && !expandedByLongPress && !emptyPill && !isExpanded && !replying) {
+                if (vibrateOnTap) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                if (canActivate) {
+                    onActivate()
+                } else if (!isNormalOnly && forcedExpanded == null) {
+                    // Fallback when an activity has no launch PendingIntent: expand instead of dead tap.
+                    tapExpanded.value = true
+                }
+            }
         },
         onTap = {
+            if (appleBehaviourMode && !emptyPill && !isExpanded) {
+                // Already handled cleanly inside onPress to avoid firing after long-press expansion.
+                return@detectTapGestures
+            }
             if (vibrateOnTap) {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             }
@@ -1728,6 +1852,9 @@ private fun Modifier.islandVerticalSwipe(
  * cutout is meant to stay, so a swipe must neither slide it away nor clear the departed
  * notification it still remembers.
  */
+private const val SAMSUNG_SWIPE_SWITCH_THRESHOLD_DP = 32
+private const val SAMSUNG_SWIPE_MAX_NUDGE_DP = 24
+
 private fun Modifier.islandSwipeToDismiss(
     event: IslandEvent?,
     forcedExpanded: Boolean?,
@@ -1738,34 +1865,81 @@ private fun Modifier.islandSwipeToDismiss(
     scope: CoroutineScope,
     dismissOffsetX: Animatable<Float, AnimationVector1D>,
     onDismiss: () -> Unit,
-): Modifier = pointerInput(forcedExpanded, leftAction, rightAction, replying, emptyPill, event?.id) {
+    samsungCanSwipeLeft: Boolean = false,
+    samsungCanSwipeRight: Boolean = false,
+    onSamsungCycle: (Int) -> Unit = {},
+    haptic: HapticFeedback? = null,
+    vibrateOnTap: Boolean = false,
+): Modifier = pointerInput(
+    forcedExpanded, leftAction, rightAction, replying, emptyPill, event?.id,
+    samsungCanSwipeLeft, samsungCanSwipeRight,
+) {
     val allowLeft = leftAction == GestureAction.DISMISS
     val allowRight = rightAction == GestureAction.DISMISS
-    if (forcedExpanded != null || (!allowLeft && !allowRight) || replying || emptyPill) return@pointerInput
+    val canLeft = allowLeft || samsungCanSwipeLeft
+    val canRight = allowRight || samsungCanSwipeRight
+    if (forcedExpanded != null || (!canLeft && !canRight) || replying || emptyPill) return@pointerInput
 
-    val threshold = SWIPE_DISMISS_THRESHOLD_DP.dp.toPx()
+    val dismissThreshold = SWIPE_DISMISS_THRESHOLD_DP.dp.toPx()
+    val switchThreshold = SAMSUNG_SWIPE_SWITCH_THRESHOLD_DP.dp.toPx()
+    val maxNudge = SAMSUNG_SWIPE_MAX_NUDGE_DP.dp.toPx()
+    var rawDragTotal = 0f
+
     detectHorizontalDragGestures(
+        onDragStart = { rawDragTotal = 0f },
         onDragEnd = {
             val x = dismissOffsetX.value
-            val dismiss = (x <= -threshold && allowLeft) || (x >= threshold && allowRight)
-            if (dismiss) {
-                onDismiss()
-            } else {
-                scope.launch {
-                    dismissOffsetX.animateTo(
-                        targetValue = 0f,
-                        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
-                    )
+            val switchRightSibling = samsungCanSwipeLeft && rawDragTotal <= -switchThreshold
+            val switchLeftSibling = samsungCanSwipeRight && rawDragTotal >= switchThreshold
+            when {
+                switchRightSibling -> {
+                    if (vibrateOnTap) haptic?.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onSamsungCycle(+1)
+                    scope.launch {
+                        dismissOffsetX.animateTo(
+                            targetValue = 0f,
+                            animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
+                        )
+                    }
+                }
+                switchLeftSibling -> {
+                    if (vibrateOnTap) haptic?.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onSamsungCycle(-1)
+                    scope.launch {
+                        dismissOffsetX.animateTo(
+                            targetValue = 0f,
+                            animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
+                        )
+                    }
+                }
+                (!samsungCanSwipeLeft && x <= -dismissThreshold && allowLeft) ||
+                    (!samsungCanSwipeRight && x >= dismissThreshold && allowRight) -> {
+                    onDismiss()
+                }
+                else -> {
+                    scope.launch {
+                        dismissOffsetX.animateTo(
+                            targetValue = 0f,
+                            animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
+                        )
+                    }
                 }
             }
         },
         onDragCancel = { scope.launch { dismissOffsetX.animateTo(0f) } },
     ) { change, dragAmount ->
-        val next = (dismissOffsetX.value + dragAmount).let {
-            when {
-                !allowLeft -> it.coerceAtLeast(0f)
-                !allowRight -> it.coerceAtMost(0f)
-                else -> it
+        rawDragTotal += dragAmount
+        val next = when {
+            rawDragTotal < 0f && samsungCanSwipeLeft ->
+                (rawDragTotal * 0.45f).coerceIn(-maxNudge, 0f)
+            rawDragTotal > 0f && samsungCanSwipeRight ->
+                (rawDragTotal * 0.45f).coerceIn(0f, maxNudge)
+            else -> (dismissOffsetX.value + dragAmount).let {
+                when {
+                    !canLeft -> it.coerceAtLeast(0f)
+                    !canRight -> it.coerceAtMost(0f)
+                    else -> it
+                }
             }
         }
         scope.launch { dismissOffsetX.snapTo(next) }
@@ -1882,14 +2056,19 @@ fun IslandPreview(
     )
     val effectiveHeightDp = if (expanded) islandHeightFor(measuredInnerHeightDp) else heightDp
     val eventPrimaryColor = event.primaryColor()
-    IslandSurface(
-        modifier = Modifier.size(width, effectiveHeightDp.dp),
-        shape = cornerShape(
+    val previewShape = if (!expanded && appearance.islandStyle == IslandStyle.SAMSUNG_NOW_BAR) {
+        SamsungNowBarPillShape
+    } else {
+        cornerShape(
             topLeft = cornerTopLeftDp.dp,
             topRight = cornerTopRightDp.dp,
             bottomLeft = cornerBottomLeftDp.dp,
             bottomRight = cornerBottomRightDp.dp,
-        ),
+        )
+    }
+    IslandSurface(
+        modifier = Modifier.size(width, effectiveHeightDp.dp),
+        shape = previewShape,
         appearance = appearance,
         // A static preview shows one state outright, so snap the fill to it.
         progress = if (expanded) 1f else 0f,
@@ -1915,7 +2094,11 @@ fun IslandPreview(
                 },
             )
         } else {
-            CollapsedContent(event, heightDp)
+            CollapsedContent(
+                event = event,
+                heightDp = heightDp,
+                samsungStyle = appearance.islandStyle == IslandStyle.SAMSUNG_NOW_BAR,
+            )
         }
     }
 }
@@ -1961,21 +2144,63 @@ internal fun IslandSurface(
     contentInsetBottom: Dp = 0.dp,
     content: @Composable () -> Unit,
 ) {
-    val normalBrush = appearance.backgroundNormal.resolveBrush(appColor, adaptiveColor)
+    val isSamsung = appearance.islandStyle == IslandStyle.SAMSUNG_NOW_BAR
+    val normalBrush = if (isSamsung) {
+        SolidColor(SAMSUNG_PILL_BACKGROUND)
+    } else {
+        appearance.backgroundNormal.resolveBrush(appColor, adaptiveColor)
+    }
     val expandedBrush = appearance.backgroundExpanded.resolveBrush(appColor, adaptiveColor)
-    val normalBaseColor = appearance.backgroundNormal.resolveBaseColor(appColor, adaptiveColor)
+    val normalBaseColor = if (isSamsung) {
+        SAMSUNG_PILL_BACKGROUND
+    } else {
+        appearance.backgroundNormal.resolveBaseColor(appColor, adaptiveColor)
+    }
     val expandedBaseColor = appearance.backgroundExpanded.resolveBaseColor(appColor, adaptiveColor)
     val currentBaseColor = lerp(normalBaseColor, expandedBaseColor, progress)
 
     val repColor = lerp(
-        appearance.backgroundNormal.representativeColor(appColor, adaptiveColor),
+        if (isSamsung) SAMSUNG_PILL_BACKGROUND else appearance.backgroundNormal.representativeColor(appColor, adaptiveColor),
         appearance.backgroundExpanded.representativeColor(appColor, adaptiveColor),
         progress,
     )
 
     val autoContentColor = if (repColor.luminance() > 0.5f) PILL_TEXT_COLOR_DARK else PILL_TEXT_COLOR
-    val contentColor = appearance.textColor?.resolve(appColor, adaptiveColor) ?: autoContentColor
-    val border = if (drawStroke) appearance.outlineStroke(appColor, adaptiveColor) else null
+    val contentColor = if (isSamsung && progress < 0.5f) {
+        Color.White
+    } else {
+        appearance.textColor?.resolve(appColor, adaptiveColor) ?: autoContentColor
+    }
+    val userBorder = if (drawStroke) appearance.outlineStroke(appColor, adaptiveColor) else null
+    val border = if (!drawStroke) {
+        null
+    } else if (isSamsung) {
+        val compactAlpha = (1f - progress).coerceIn(0f, 1f)
+        when {
+            compactAlpha > 0.01f && userBorder == null -> BorderStroke(
+                width = SAMSUNG_PILL_STROKE_WIDTH_DP.dp,
+                color = SAMSUNG_PILL_STROKE_COLOR.copy(alpha = SAMSUNG_PILL_STROKE_COLOR.alpha * compactAlpha),
+            )
+            compactAlpha > 0.01f && userBorder != null -> if (progress < 0.5f) {
+                BorderStroke(
+                    width = SAMSUNG_PILL_STROKE_WIDTH_DP.dp,
+                    color = SAMSUNG_PILL_STROKE_COLOR,
+                )
+            } else {
+                userBorder
+            }
+            else -> userBorder
+        }
+    } else {
+        userBorder
+    }
+    val shadowDp = if (isSamsung) {
+        lerpDp(0.dp, if (appearance.shadowEnabled) ISLAND_SHADOW_ELEVATION_DP.dp else 0.dp, progress)
+    } else if (appearance.shadowEnabled) {
+        ISLAND_SHADOW_ELEVATION_DP.dp
+    } else {
+        0.dp
+    }
     // [Surface] strokes a shape whole, with no way to leave a segment out, so a notch draws its own.
     val notch = shape as? NotchShape
     val notchBorder =
@@ -1988,7 +2213,7 @@ internal fun IslandSurface(
         shape = shape,
         color = currentBaseColor,
         contentColor = contentColor,
-        shadowElevation = if (appearance.shadowEnabled) ISLAND_SHADOW_ELEVATION_DP.dp else 0.dp,
+        shadowElevation = shadowDp,
         tonalElevation = 0.dp,
         border = if (notch == null) border else null,
     ) {
@@ -2244,6 +2469,7 @@ internal fun EventBadge(
     iconSize: Dp,
     modifier: Modifier = Modifier,
     showCallPhoto: Boolean = true,
+    samsungStyle: Boolean = false,
 ) {
     val nowPlaying by NowPlayingBus.state.collectAsStateWithLifecycle()
     val albumArt = albumArtFor(event, nowPlaying)
@@ -2253,8 +2479,30 @@ internal fun EventBadge(
     } else {
         null
     }
+    val navTurnIcon = if (event.navigation != null) {
+        ActiveNavigationBus.state.collectAsStateWithLifecycle().value
+            ?.takeIf { it.packageName == event.navigation.packageName }
+            ?.turnIcon
+    } else {
+        null
+    }
 
     when {
+        navTurnIcon != null -> Box(
+            modifier = modifier
+                .size(badgeSize)
+                .clip(if (samsungStyle) OneUiSquircleShape else CircleShape)
+                .background(event.accent),
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.foundation.Image(
+                bitmap = navTurnIcon,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(badgeSize * 0.72f),
+            )
+        }
+
         albumArt != null -> AlbumArt(
             bitmap = albumArt,
             size = badgeSize,
@@ -2263,11 +2511,23 @@ internal fun EventBadge(
             circle = event.media?.circleCover == true,
             playing = nowPlaying?.isPlaying == true,
             strokeColor = albumArtStrokeFor(event),
+            samsungSquircle = samsungStyle,
         )
 
-        callPhoto != null -> ContactPhoto(bitmap = callPhoto, size = badgeSize, modifier = modifier)
+        callPhoto != null -> ContactPhoto(
+            bitmap = callPhoto,
+            size = badgeSize,
+            modifier = modifier,
+            samsungSquircle = samsungStyle,
+        )
 
-        else -> IconBadge(event = event, badgeSize = badgeSize, iconSize = iconSize, modifier = modifier)
+        else -> IconBadge(
+            event = event,
+            badgeSize = badgeSize,
+            iconSize = iconSize,
+            modifier = modifier,
+            samsungStyle = samsungStyle,
+        )
     }
 }
 
@@ -2291,12 +2551,18 @@ private fun CollapsedContent(
     trailingInsetDp: Int = 0,
     iconPop: Animatable<Float, AnimationVector1D>? = null,
     hotspot: HotspotState = HotspotState(),
+    samsungStyle: Boolean = false,
 ) {
     // The music tile's single transport button, opposite its cover. Never on the stuck-to-camera
     // pill (barely wider than the badge) nor beside the tiny player, which has no room for it.
     val rightButton = event.media
         ?.takeIf { it.rightButton && !it.miniPlayer && !isStickToCamera }
         ?.rightButtonAction
+    val badgeSize = if (samsungStyle) (heightDp * SAMSUNG_BADGE_SIZE_FRACTION).dp else badgeSizeFor(heightDp)
+    val iconSize = if (samsungStyle) (heightDp * SAMSUNG_BADGE_ICON_FRACTION).dp else badgeIconSizeFor(heightDp)
+    val leadingInset = if (samsungStyle) (heightDp * SAMSUNG_BADGE_INSET_FRACTION).dp else (heightDp * 0.16f).dp
+    val trailingInsetFraction = if (samsungStyle) SAMSUNG_TRAILING_INSET_FRACTION else COLLAPSED_TRAILING_INSET_FRACTION
+    val trailingFontSize = if (samsungStyle) (heightDp * 0.36f).sp else (heightDp * 0.34f).sp
 
     Box(modifier = Modifier.fillMaxSize()) {
         // Scaled after the padding so the pop grows the badge about its own centre instead of
@@ -2305,7 +2571,7 @@ private fun CollapsedContent(
         val placement = Modifier
             .align(if (isStickToCamera) Alignment.BottomCenter else Alignment.CenterStart)
             .padding(
-                start = if (isStickToCamera) 0.dp else (heightDp * 0.16f).dp,
+                start = if (isStickToCamera) 0.dp else leadingInset,
                 bottom = if (isStickToCamera) (heightDp * 0.14f).dp else 0.dp,
             )
             .then(
@@ -2321,24 +2587,25 @@ private fun CollapsedContent(
         // The music tile shows album art, the phone tile the caller's photo, on the normal cutout.
         EventBadge(
             event = event,
-            badgeSize = badgeSizeFor(heightDp),
-            iconSize = badgeIconSizeFor(heightDp),
+            badgeSize = badgeSize,
+            iconSize = iconSize,
             modifier = placement,
+            samsungStyle = samsungStyle,
         )
         // The timer tile shows the remaining time on the trailing edge, opposite its icon.
         if (event.timer != null && !isStickToCamera) {
             timerDisplayText()?.let { remaining ->
                 Text(
                     text = remaining,
-                    color = LocalContentColor.current,
-                    fontSize = (heightDp * 0.34f).sp,
+                    color = if (samsungStyle) Color.White else LocalContentColor.current,
+                    fontSize = trailingFontSize,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Clip,
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
                         .padding(
-                            end = (heightDp * COLLAPSED_TRAILING_INSET_FRACTION).dp + trailingInsetDp.dp,
+                            end = (heightDp * trailingInsetFraction).dp + trailingInsetDp.dp,
                         ),
                 )
             }
@@ -2360,19 +2627,40 @@ private fun CollapsedContent(
                     .padding(end = (heightDp * 0.16f).dp + trailingInsetDp.dp),
             )
         }
+        // Live navigation cue (e.g. Amap "200m", "1.2km", "左转") updates silently in place from ActiveNavigationBus.
+        if (event.navigation != null && !isStickToCamera) {
+            val liveNav by ActiveNavigationBus.state.collectAsStateWithLifecycle()
+            val cue = liveNav?.takeIf { it.packageName == event.navigation.packageName }?.compactCue
+                ?: event.trailingText
+            cue?.takeIf { it.isNotBlank() }?.let { navCue ->
+                Text(
+                    text = navCue,
+                    color = if (samsungStyle) Color.White else LocalContentColor.current,
+                    fontSize = trailingFontSize,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(
+                            end = (heightDp * trailingInsetFraction).dp + trailingInsetDp.dp,
+                        ),
+                )
+            }
+        }
         // Trailing text (e.g. battery percentage for charging/battery low)
-        if (event.timer == null && event.progressData == null && rightButton == null && !isStickToCamera) {
+        if (event.timer == null && event.navigation == null && event.progressData == null && rightButton == null && !isStickToCamera) {
             event.trailingText?.let { trailingText ->
                 Text(
                     text = trailingText,
-                    color = event.colorOverride?.resolve() ?: event.trailingTextColor ?: LocalContentColor.current,
-                    fontSize = (heightDp * 0.34f).sp,
+                    color = event.colorOverride?.resolve() ?: event.trailingTextColor ?: if (samsungStyle) Color.White else LocalContentColor.current,
+                    fontSize = trailingFontSize,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Clip,
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
-                        .padding(end = (heightDp * COLLAPSED_TRAILING_INSET_FRACTION).dp + trailingInsetDp.dp),
+                        .padding(end = (heightDp * trailingInsetFraction).dp + trailingInsetDp.dp),
                 )
             }
         }
@@ -5299,16 +5587,21 @@ private fun formatCallDuration(totalSeconds: Long): String {
     }
 }
 
-/** The caller's contact photo, cropped to a circle. Mirrors [AlbumArt] without the spin. */
+/** The caller's contact photo, cropped to a circle (or One UI squircle in Samsung Now Bar mode). */
 @Composable
-internal fun ContactPhoto(bitmap: ImageBitmap, size: Dp, modifier: Modifier = Modifier) {
+internal fun ContactPhoto(
+    bitmap: ImageBitmap,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    samsungSquircle: Boolean = false,
+) {
     androidx.compose.foundation.Image(
         bitmap = bitmap,
         contentDescription = null,
         contentScale = ContentScale.Crop,
         modifier = modifier
             .size(size)
-            .clip(CircleShape),
+            .clip(if (samsungSquircle) OneUiSquircleShape else CircleShape),
     )
 }
 
@@ -5334,8 +5627,10 @@ internal fun AlbumArt(
     playing: Boolean = false,
     /** Colour of the ring drawn around the cover, or null to leave it bare. */
     strokeColor: Color? = null,
+    samsungSquircle: Boolean = false,
 ) {
     val round = circle || rotate
+    val useSquircle = samsungSquircle && !rotate
     val angle = remember { Animatable(0f) }
     // Spin only while enabled and playing; on pause the effect cancels and the angle holds. Restart
     // repeats identical 0→360 turns from the held value, so a pause/resume is seamless.
@@ -5369,7 +5664,7 @@ internal fun AlbumArt(
                     .matchParentSize()
                     // A spinning square would visibly swing its corners, so a rotatable cover — and
                     // the ring tracking it — is drawn as a circle, as is one the user asked to round.
-                    .border(strokeWidth, strokeColor, albumArtShape(round, size)),
+                    .border(strokeWidth, strokeColor, albumArtShape(round, size, useSquircle)),
             )
         }
         androidx.compose.foundation.Image(
@@ -5380,14 +5675,17 @@ internal fun AlbumArt(
                 .fillMaxSize()
                 .padding(strokeWidth + gap)
                 .rotate(if (rotate) angle.value else 0f)
-                .clip(albumArtShape(round, coverSize)),
+                .clip(albumArtShape(round, coverSize, useSquircle)),
         )
     }
 }
 
-/** Circle for a round (spinning or circle-cropped) cover, else a rounded square whose radius scales with [size]. */
-private fun albumArtShape(round: Boolean, size: Dp) =
-    if (round) CircleShape else RoundedCornerShape(size * 0.24f)
+/** Circle for a round (spinning or circle-cropped) cover, One UI squircle in Samsung mode, else a rounded square. */
+private fun albumArtShape(round: Boolean, size: Dp, samsungSquircle: Boolean = false): Shape = when {
+    samsungSquircle -> OneUiSquircleShape
+    round -> CircleShape
+    else -> RoundedCornerShape(size * 0.24f)
+}
 
 /**
  * The round app-icon badge. Colour precedence: a tile's chosen container colour wins (a filled disc
@@ -5404,12 +5702,19 @@ internal fun IconBadge(
     modifier: Modifier = Modifier,
     defaultContainer: Color? = null,
     defaultGlyph: Color? = null,
+    samsungStyle: Boolean = false,
 ) {
     val container = event.iconContainerColor
     val override = event.colorOverride
+    val isFullBleedSamsungAppIcon = samsungStyle && event.icon is IslandIcon.Raster && !event.icon.tint
     val badgeColor: Color
     val glyphColor: Color
     when {
+        isFullBleedSamsungAppIcon -> {
+            badgeColor = Color.Transparent
+            glyphColor = Color.White
+        }
+
         container != null -> {
             badgeColor = container.resolve()
             glyphColor = when (container) {
@@ -5421,8 +5726,13 @@ internal fun IconBadge(
 
         override != null -> {
             val tint = override.resolve()
-            badgeColor = tint.copy(alpha = 0.20f)
-            glyphColor = tint
+            if (samsungStyle) {
+                badgeColor = tint
+                glyphColor = if (tint.luminance() > 0.65f) PILL_TEXT_COLOR_DARK else Color.White
+            } else {
+                badgeColor = tint.copy(alpha = 0.20f)
+                glyphColor = tint
+            }
         }
 
         event.useThemeColor -> {
@@ -5431,34 +5741,45 @@ internal fun IconBadge(
             glyphColor = MaterialTheme.colorScheme.onForRole(event.themeColorRole)
         }
 
+        samsungStyle -> {
+            val solidColor = if (event.timer != null) SAMSUNG_TIMER_BADGE_COLOR else event.accent
+            badgeColor = defaultContainer ?: solidColor
+            glyphColor = defaultGlyph ?: if (badgeColor.luminance() > 0.65f) PILL_TEXT_COLOR_DARK else Color.White
+        }
+
         else -> {
             badgeColor = defaultContainer ?: event.accent.copy(alpha = 0.20f)
             glyphColor = defaultGlyph ?: event.accent
         }
     }
+    val badgeShape: Shape = if (samsungStyle) OneUiSquircleShape else CircleShape
     Box(
         modifier = modifier
             .size(badgeSize)
-            .clip(CircleShape)
+            .clip(badgeShape)
             .background(badgeColor),
         contentAlignment = Alignment.Center,
     ) {
         when (val icon = event.icon) {
             is IslandIcon.Vector -> Icon(
-                imageVector = icon.image,
+                imageVector = if (samsungStyle && event.timer != null) Icons.Rounded.HourglassBottom else icon.image,
                 contentDescription = null,
                 tint = glyphColor,
                 modifier = Modifier.size(iconSize),
             )
 
-            // Art fills the badge disc, whether it keeps its own colours or a monochrome glyph
-            // (a notification's small icon) is recoloured to the badge's ink.
+            // Art fills the badge: full-bleed edge-to-edge One UI Squircle for 3rd-party app icons
+            // in Samsung Now Bar mode, or 78% inset disc in standard mode / monochrome small icons.
             is IslandIcon.Raster -> androidx.compose.foundation.Image(
                 bitmap = icon.bitmap,
                 contentDescription = null,
                 contentScale = if (icon.tint) ContentScale.Fit else ContentScale.Crop,
                 colorFilter = if (icon.tint) ColorFilter.tint(glyphColor) else null,
-                modifier = Modifier.size(badgeSize * 0.78f).clip(CircleShape),
+                modifier = if (isFullBleedSamsungAppIcon) {
+                    Modifier.fillMaxSize().clip(OneUiSquircleShape)
+                } else {
+                    Modifier.size(badgeSize * 0.78f).clip(badgeShape)
+                },
             )
 
             is IslandIcon.Lottie -> {

@@ -34,6 +34,7 @@ class BehaviourSettingsTest {
                 is CutoutSignal.Music -> false
                 is CutoutSignal.Call -> false
                 is CutoutSignal.Timer -> false
+                is CutoutSignal.Navigation -> false
                 is CutoutSignal.System -> false
                 is CutoutSignal.SystemEnded -> false
             }

@@ -16,6 +16,14 @@ import org.json.JSONObject
 /** Backing store for every behaviour setting. */
 private val Context.behaviourDataStore: DataStore<Preferences> by preferencesDataStore(name = "behaviour_prefs")
 
+/**
+ * Top-level mutually exclusive behaviour engine for the island:
+ * - [LEGACY]: Keeps all original Expressive Cutout behaviour settings active (Apple engine off).
+ * - [APPLE_DYNAMIC_ISLAND]: Runs the DYNAMIC_ISLAND_SPEC state machine, priority scheduler,
+ *   transient burst/cooldown channel, tap-to-open + long-press-to-expand gestures (legacy engine off).
+ */
+enum class BehaviourMode { LEGACY, APPLE_DYNAMIC_ISLAND }
+
 /** How the cutout behaves when the device is in horizontal/landscape orientation. */
 enum class HorizontalCutoutMode { HIDDEN, NORMAL_ONLY, STICK_TO_CAMERA, CENTER }
 
@@ -90,6 +98,11 @@ enum class EmptyClickAction { NONE, OPEN_APP, OPEN_CENTER }
  * to the normal cutout (false).
  */
 data class BehaviourSettings(
+    val behaviourMode: BehaviourMode = DEFAULT_BEHAVIOUR_MODE,
+    val amapNavigationEnabled: Boolean = DEFAULT_AMAP_NAVIGATION_ENABLED,
+    val hideNavigationInForeground: Boolean = DEFAULT_HIDE_NAVIGATION_IN_FOREGROUND,
+    val appleLongPressMs: Int = DEFAULT_APPLE_LONG_PRESS_MS,
+    val applePrimaryDebounceMs: Int = DEFAULT_APPLE_PRIMARY_DEBOUNCE_MS,
     val cutoutEnabled: Boolean = DEFAULT_CUTOUT_ENABLED,
     val hideOnLockscreen: Boolean = DEFAULT_HIDE_ON_LOCKSCREEN,
     val hideInLandscape: Boolean = DEFAULT_HIDE_IN_LANDSCAPE,
@@ -146,6 +159,15 @@ data class BehaviourSettings(
             (showEmptyCutout || showsWhenEmptyClickAction != EmptyClickAction.NONE)
 
     companion object {
+        val DEFAULT_BEHAVIOUR_MODE = BehaviourMode.LEGACY
+        const val DEFAULT_AMAP_NAVIGATION_ENABLED = true
+        const val DEFAULT_HIDE_NAVIGATION_IN_FOREGROUND = true
+        const val DEFAULT_APPLE_LONG_PRESS_MS = 400
+        const val MIN_APPLE_LONG_PRESS_MS = 250
+        const val MAX_APPLE_LONG_PRESS_MS = 700
+        const val DEFAULT_APPLE_PRIMARY_DEBOUNCE_MS = 500
+        const val MIN_APPLE_PRIMARY_DEBOUNCE_MS = 0
+        const val MAX_APPLE_PRIMARY_DEBOUNCE_MS = 1000
         const val DEFAULT_CUTOUT_ENABLED = true
         const val DEFAULT_HIDE_ON_LOCKSCREEN = false
         const val DEFAULT_HIDE_IN_LANDSCAPE = false
@@ -210,6 +232,17 @@ class BehaviourPreferences(private val context: Context) : JsonSerializable {
         }
 
         BehaviourSettings(
+            behaviourMode = prefs[BEHAVIOUR_MODE]
+                ?.let { runCatching { BehaviourMode.valueOf(it) }.getOrNull() }
+                ?: BehaviourSettings.DEFAULT_BEHAVIOUR_MODE,
+            amapNavigationEnabled = prefs[AMAP_NAVIGATION_ENABLED]
+                ?: BehaviourSettings.DEFAULT_AMAP_NAVIGATION_ENABLED,
+            hideNavigationInForeground = prefs[HIDE_NAVIGATION_IN_FOREGROUND]
+                ?: BehaviourSettings.DEFAULT_HIDE_NAVIGATION_IN_FOREGROUND,
+            appleLongPressMs = (prefs[APPLE_LONG_PRESS_MS] ?: BehaviourSettings.DEFAULT_APPLE_LONG_PRESS_MS)
+                .coerceIn(BehaviourSettings.MIN_APPLE_LONG_PRESS_MS, BehaviourSettings.MAX_APPLE_LONG_PRESS_MS),
+            applePrimaryDebounceMs = (prefs[APPLE_PRIMARY_DEBOUNCE_MS] ?: BehaviourSettings.DEFAULT_APPLE_PRIMARY_DEBOUNCE_MS)
+                .coerceIn(BehaviourSettings.MIN_APPLE_PRIMARY_DEBOUNCE_MS, BehaviourSettings.MAX_APPLE_PRIMARY_DEBOUNCE_MS),
             cutoutEnabled = prefs[CUTOUT_ENABLED] ?: BehaviourSettings.DEFAULT_CUTOUT_ENABLED,
             hideOnLockscreen = prefs[HIDE_ON_LOCKSCREEN] ?: BehaviourSettings.DEFAULT_HIDE_ON_LOCKSCREEN,
             hideInLandscape = hideLandscape || (horizontalCutoutMode == HorizontalCutoutMode.HIDDEN),
@@ -317,6 +350,11 @@ class BehaviourPreferences(private val context: Context) : JsonSerializable {
     override suspend fun toJson(): String {
         val s = settings.first()
         return JSONObject().apply {
+            put("behaviourMode", s.behaviourMode.name)
+            put("amapNavigationEnabled", s.amapNavigationEnabled)
+            put("hideNavigationInForeground", s.hideNavigationInForeground)
+            put("appleLongPressMs", s.appleLongPressMs)
+            put("applePrimaryDebounceMs", s.applePrimaryDebounceMs)
             put("cutoutEnabled", s.cutoutEnabled)
             put("hideOnLockscreen", s.hideOnLockscreen)
             put("hideInLandscape", s.hideInLandscape)
@@ -374,6 +412,13 @@ class BehaviourPreferences(private val context: Context) : JsonSerializable {
     override suspend fun fromJson(json: String) {
         val obj = JSONObject(json)
         context.behaviourDataStore.edit {
+            parseEnum<BehaviourMode>(obj, "behaviourMode")?.let { m -> it[BEHAVIOUR_MODE] = m.name }
+            if (obj.has("amapNavigationEnabled")) it[AMAP_NAVIGATION_ENABLED] = obj.getBoolean("amapNavigationEnabled")
+            if (obj.has("hideNavigationInForeground")) it[HIDE_NAVIGATION_IN_FOREGROUND] = obj.getBoolean("hideNavigationInForeground")
+            if (obj.has("appleLongPressMs")) it[APPLE_LONG_PRESS_MS] = obj.getInt("appleLongPressMs")
+                .coerceIn(BehaviourSettings.MIN_APPLE_LONG_PRESS_MS, BehaviourSettings.MAX_APPLE_LONG_PRESS_MS)
+            if (obj.has("applePrimaryDebounceMs")) it[APPLE_PRIMARY_DEBOUNCE_MS] = obj.getInt("applePrimaryDebounceMs")
+                .coerceIn(BehaviourSettings.MIN_APPLE_PRIMARY_DEBOUNCE_MS, BehaviourSettings.MAX_APPLE_PRIMARY_DEBOUNCE_MS)
             if (obj.has("cutoutEnabled")) it[CUTOUT_ENABLED] = obj.getBoolean("cutoutEnabled")
             if (obj.has("hideOnLockscreen")) it[HIDE_ON_LOCKSCREEN] = obj.getBoolean("hideOnLockscreen")
             if (obj.has("hideInLandscape")) it[HIDE_IN_LANDSCAPE] = obj.getBoolean("hideInLandscape")
@@ -443,6 +488,32 @@ class BehaviourPreferences(private val context: Context) : JsonSerializable {
     private inline fun <reified T : Enum<T>> parseEnum(obj: JSONObject, field: String): T? {
         if (!obj.has(field) || obj.isNull(field)) return null
         return runCatching { enumValueOf<T>(obj.optString(field)) }.getOrNull()
+    }
+
+    suspend fun setBehaviourMode(mode: BehaviourMode) = context.behaviourDataStore.edit {
+        it[BEHAVIOUR_MODE] = mode.name
+    }
+
+    suspend fun setAmapNavigationEnabled(enabled: Boolean) = context.behaviourDataStore.edit {
+        it[AMAP_NAVIGATION_ENABLED] = enabled
+    }
+
+    suspend fun setHideNavigationInForeground(enabled: Boolean) = context.behaviourDataStore.edit {
+        it[HIDE_NAVIGATION_IN_FOREGROUND] = enabled
+    }
+
+    suspend fun setAppleLongPressMs(ms: Int) = context.behaviourDataStore.edit {
+        it[APPLE_LONG_PRESS_MS] = ms.coerceIn(
+            BehaviourSettings.MIN_APPLE_LONG_PRESS_MS,
+            BehaviourSettings.MAX_APPLE_LONG_PRESS_MS,
+        )
+    }
+
+    suspend fun setApplePrimaryDebounceMs(ms: Int) = context.behaviourDataStore.edit {
+        it[APPLE_PRIMARY_DEBOUNCE_MS] = ms.coerceIn(
+            BehaviourSettings.MIN_APPLE_PRIMARY_DEBOUNCE_MS,
+            BehaviourSettings.MAX_APPLE_PRIMARY_DEBOUNCE_MS,
+        )
     }
 
     suspend fun setCutoutEnabled(enabled: Boolean) = context.behaviourDataStore.edit {
@@ -678,6 +749,11 @@ class BehaviourPreferences(private val context: Context) : JsonSerializable {
     }
 
     private companion object {
+        val BEHAVIOUR_MODE = stringPreferencesKey("behaviour_mode")
+        val AMAP_NAVIGATION_ENABLED = booleanPreferencesKey("amap_navigation_enabled")
+        val HIDE_NAVIGATION_IN_FOREGROUND = booleanPreferencesKey("hide_navigation_in_foreground")
+        val APPLE_LONG_PRESS_MS = intPreferencesKey("apple_long_press_ms")
+        val APPLE_PRIMARY_DEBOUNCE_MS = intPreferencesKey("apple_primary_debounce_ms")
         val CUTOUT_ENABLED = booleanPreferencesKey("cutout_enabled")
         val HIDE_ON_LOCKSCREEN = booleanPreferencesKey("hide_on_lockscreen")
         val HIDE_IN_LANDSCAPE = booleanPreferencesKey("hide_in_landscape")
