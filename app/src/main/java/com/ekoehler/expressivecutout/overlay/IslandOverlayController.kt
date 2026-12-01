@@ -69,6 +69,7 @@ import com.ekoehler.expressivecutout.data.asEmptyInfoCutout
 import com.ekoehler.expressivecutout.data.emptyInfoSideRoomDp
 import com.ekoehler.expressivecutout.data.asHiddenEmptyCutout
 import com.ekoehler.expressivecutout.events.BatteryBus
+import com.ekoehler.expressivecutout.events.CellBus
 import com.ekoehler.expressivecutout.events.WifiBus
 import com.ekoehler.expressivecutout.data.DynamicTilePreferences
 import com.ekoehler.expressivecutout.data.EventPreferences
@@ -724,6 +725,7 @@ class IslandOverlayController(private val context: Context) {
                 val shizukuStatus by ShizukuState.status.collectAsStateWithLifecycle()
                 val battery by BatteryBus.status.collectAsStateWithLifecycle()
                 val wifi by WifiBus.status.collectAsStateWithLifecycle()
+                val cell by CellBus.status.collectAsStateWithLifecycle()
                 val cameraLeftDp by cameraLeftEdgeDp.collectAsStateWithLifecycle()
                 val orientation by orientationState.collectAsStateWithLifecycle()
                 val rotation by rotationState.collectAsStateWithLifecycle()
@@ -785,6 +787,7 @@ class IslandOverlayController(private val context: Context) {
                         onTurnOffHotspot = ::onTurnOffHotspot,
                         battery = battery,
                         wifi = wifi,
+                        cell = cell,
                         emptyOpensCenter = behaviour.showsWhenEmptyClickAction == EmptyClickAction.OPEN_CENTER,
                         centerShortcuts = behaviour.centerShortcuts,
                         centerShowLabels = behaviour.centerShowLabels,
@@ -1085,7 +1088,8 @@ class IslandOverlayController(private val context: Context) {
                 CutoutNotificationListenerService.unreadCounts,
                 BatteryBus.status.map { it != null },
                 WifiBus.status.map { it != null },
-            ) { counts, hasBattery, hasWifi -> Triple(counts, hasBattery, hasWifi) }
+                CellBus.status.map { it != null },
+            ) { it.toList() }
                 .distinctUntilChanged()
                 .collect { syncWindowSize() }
         }
@@ -1104,6 +1108,7 @@ class IslandOverlayController(private val context: Context) {
             CutoutNotificationListenerService.unreadCounts.value,
             BatteryBus.status.value,
             WifiBus.status.value,
+            CellBus.status.value,
         )
         val dotsEnabled = permissionDotEnabledState.value || PermissionDotPreviewBus.active.value
         val dotRoomDp = if (dotsEnabled) {

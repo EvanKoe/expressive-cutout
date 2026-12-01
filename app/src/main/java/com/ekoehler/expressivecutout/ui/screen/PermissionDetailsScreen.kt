@@ -155,7 +155,8 @@ private val PERMISSION_DOCS: List<PermissionDoc> = listOf(
         title = "Phone state",
         manifestName = "READ_PHONE_STATE",
         summary = "Optional, and asked for only on the Permissions screen. It reports whether a " +
-            "call is ringing, connected or over — nothing else. It gives no phone number, no " +
+            "call is ringing, connected or over, and the mobile network type (5G, 4G…) shown by " +
+            "the Network widget. It gives no phone number, no " +
             "caller identity and no call log; the caller shown on the island comes from the " +
             "dialer's own notification, as it always has. Without it the phone tile still closes " +
             "when a call ends, just from the notification panel, which can take a few seconds.",

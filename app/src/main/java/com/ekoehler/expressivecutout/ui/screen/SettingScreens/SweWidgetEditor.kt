@@ -67,6 +67,7 @@ import com.ekoehler.expressivecutout.data.asEmptyInfoCutout
 import com.ekoehler.expressivecutout.data.emptyInfoSideRoomDp
 import com.ekoehler.expressivecutout.data.asHiddenEmptyCutout
 import com.ekoehler.expressivecutout.events.BatteryStatus
+import com.ekoehler.expressivecutout.events.CellStatus
 import com.ekoehler.expressivecutout.events.WifiStatus
 import com.ekoehler.expressivecutout.overlay.EmptyPillInfoContent
 import com.ekoehler.expressivecutout.overlay.emptyPillSideWidthsDp
@@ -91,8 +92,11 @@ private val PreviewBattery = BatteryStatus(level = 82, charging = false)
 /** The Wi-Fi reading the preview shows. */
 private val PreviewWifi = WifiStatus(level = 3)
 
+/** The mobile-network reading the preview shows. */
+private val PreviewCell = CellStatus(level = 3, label = "5G")
+
 /** The live values the preview widgets draw and are sized from. */
-private val PreviewData = SweData(PreviewCounts, PreviewBattery, PreviewWifi)
+private val PreviewData = SweData(PreviewCounts, PreviewBattery, PreviewWifi, PreviewCell)
 
 /**
  * The resting pill's widget editor: one block per side listing its widgets in order with

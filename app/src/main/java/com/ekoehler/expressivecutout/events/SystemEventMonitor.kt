@@ -31,6 +31,7 @@ import com.ekoehler.expressivecutout.core.DeviceLockBus
 import com.ekoehler.expressivecutout.core.IslandEventBus
 import com.ekoehler.expressivecutout.core.SystemEventPayload
 import com.ekoehler.expressivecutout.core.SystemEventType
+import com.ekoehler.expressivecutout.system.CellSignalMonitor
 import com.ekoehler.expressivecutout.system.HotspotClients
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +55,7 @@ class SystemEventMonitor(
 
     private val connectivityManager = context.getSystemService<ConnectivityManager>()
     private val audioManager = context.getSystemService<AudioManager>()
+    private val cellSignalMonitor = CellSignalMonitor(context)
 
     @Volatile
     private var isLowBatteryState = false
@@ -428,6 +430,7 @@ class SystemEventMonitor(
         )
         audioManager?.registerAudioDeviceCallback(audioDeviceCallback, null)
         connectivityManager?.registerNetworkCallback(wifiRequest(), wifiCallback)
+        cellSignalMonitor.start()
         connectivityManager?.registerNetworkCallback(vpnRequest(), vpnCallback)
 
         runCatching {
@@ -457,6 +460,7 @@ class SystemEventMonitor(
         runCatching { context.contentResolver.unregisterContentObserver(adbWifiObserver) }
         audioManager?.unregisterAudioDeviceCallback(audioDeviceCallback)
         connectivityManager?.unregisterNetworkCallback(wifiCallback)
+        cellSignalMonitor.stop()
         connectivityManager?.unregisterNetworkCallback(vpnCallback)
     }
 

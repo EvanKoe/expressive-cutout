@@ -772,6 +772,11 @@
     <string name="widgets_soundMode_icon_color">Couleur de l\'icône</string>
     <string name="widgets_soundMode_background_color">Couleur de fond</string>
     <string name="widgets_wifi_title">Wi-Fi</string>
+    <string name="widgets_network_title">Réseau mobile</string>
+    <string name="widgets_network_hide_on_wifi">Masquer si le Wi-Fi est connecté</string>
+    <string name="widgets_network_hide_on_wifi_desc">Afficher le réseau mobile uniquement quand le téléphone n\'est pas en Wi-Fi.</string>
+    <string name="widgets_network_label_side">Position du texte</string>
+    <string name="widgets_network_text">Texte du réseau</string>
     <string name="widgets_background_corner_auto">Ce widget est à côté d’un autre widget avec un fond, ses coins sont donc gérés automatiquement.</string>
     <string name="save">Sauvegarder</string>
     <string name="weight">Gras</string>

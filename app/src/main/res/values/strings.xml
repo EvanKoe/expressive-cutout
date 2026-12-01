@@ -795,6 +795,11 @@
     <string name="widgets_soundMode_icon_color">Icon color</string>
     <string name="widgets_soundMode_background_color">Background color</string>
     <string name="widgets_wifi_title">Wi-Fi</string>
+    <string name="widgets_network_title">Network</string>
+    <string name="widgets_network_hide_on_wifi">Hide when Wi-Fi is connected</string>
+    <string name="widgets_network_hide_on_wifi_desc">Show the mobile network only while the phone is not on Wi-Fi.</string>
+    <string name="widgets_network_label_side">Text position</string>
+    <string name="widgets_network_text">Network text</string>
     <string name="widgets_background_corner_auto">This widget sits next to another widget with a background, so its corners are set automatically.</string>
     <string name="save">Save</string>
     <string name="weight">Weight</string>
