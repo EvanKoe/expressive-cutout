@@ -64,12 +64,19 @@ import com.ekoehler.expressivecutout.data.EmptyPillInfoSettings
 import com.ekoehler.expressivecutout.data.InfoSide
 import com.ekoehler.expressivecutout.data.IslandDimensions
 import com.ekoehler.expressivecutout.data.asEmptyInfoCutout
+import com.ekoehler.expressivecutout.data.emptyInfoSideRoomDp
 import com.ekoehler.expressivecutout.data.asHiddenEmptyCutout
 import com.ekoehler.expressivecutout.events.BatteryStatus
+import com.ekoehler.expressivecutout.events.CellStatus
+import com.ekoehler.expressivecutout.events.WifiStatus
 import com.ekoehler.expressivecutout.overlay.EmptyPillInfoContent
 import com.ekoehler.expressivecutout.overlay.emptyPillSideWidthsDp
 import com.ekoehler.expressivecutout.service.UnreadCounts
 import com.ekoehler.expressivecutout.swe.SweData
+import com.ekoehler.expressivecutout.swe.LocalSweGroupPosition
+import com.ekoehler.expressivecutout.swe.SweGroupPosition
+import com.ekoehler.expressivecutout.overlay.groupPosition
+import androidx.compose.runtime.CompositionLocalProvider
 import com.ekoehler.expressivecutout.swe.SweWidget
 import com.ekoehler.expressivecutout.swe.SweWidgets
 import com.ekoehler.expressivecutout.ui.components.GroupGap
@@ -82,8 +89,14 @@ private val PreviewCounts = UnreadCounts(all = 3, nonSilent = 3)
 /** The battery reading the preview shows. */
 private val PreviewBattery = BatteryStatus(level = 82, charging = false)
 
+/** The Wi-Fi reading the preview shows. */
+private val PreviewWifi = WifiStatus(level = 3)
+
+/** The mobile-network reading the preview shows. */
+private val PreviewCell = CellStatus(level = 3, label = "5G")
+
 /** The live values the preview widgets draw and are sized from. */
-private val PreviewData = SweData(PreviewCounts, PreviewBattery)
+private val PreviewData = SweData(PreviewCounts, PreviewBattery, PreviewWifi, PreviewCell)
 
 /**
  * The resting pill's widget editor: one block per side listing its widgets in order with
@@ -145,6 +158,7 @@ internal fun SweWidgetEditor(
             SweWidgetSheet(
                 widget = widget,
                 side = side,
+                position = groupPosition(settings.on(side), widget),
                 onSideChange = { onSetSide(id, it) },
                 onChange = onUpdate,
                 onDismiss = { editingId = null },
@@ -168,8 +182,9 @@ internal fun SwePreviewCard(
 ) {
     val displayWidthDp = LocalConfiguration.current.screenWidthDp
     val density = LocalDensity.current.density
+    val sideRoomDp = emptyInfoSideRoomDp(displayWidthDp, DEFAULT_CAMERA_RADIUS_DP)
     val dims = remember(settings, collapsed, displayWidthDp, density) {
-        val (left, right) = emptyPillSideWidthsDp(settings, collapsed.heightDp, density, PreviewData)
+        val (left, right) = emptyPillSideWidthsDp(settings, collapsed.heightDp, density, PreviewData, sideRoomDp = sideRoomDp)
         collapsed.asEmptyInfoCutout(displayWidthDp, left, right, DEFAULT_CAMERA_RADIUS_DP)
     }
     val pillWidthDp = displayWidthDp * dims.widthPercent / 100f
@@ -227,6 +242,7 @@ internal fun SwePreviewCard(
                                 heightDp = collapsed.heightDp,
                                 data = PreviewData,
                                 enterDelayMs = 0L,
+                                sideRoomDp = sideRoomDp,
                             )
                         }
                     }
@@ -468,13 +484,15 @@ private fun AddWidgetSheet(onPick: (SweWidget) -> Unit, onDismiss: () -> Unit) {
 
 /**
  * The settings of one widget in a bottom sheet: which side it sits on, then its own controls. Each
- * change is sent as a whole new widget through [onChange].
+ * change is sent as a whole new widget through [onChange]. [position] is where the widget sits in a
+ * run of background widgets, given to its controls through [LocalSweGroupPosition].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SweWidgetSheet(
     widget: SweWidget,
     side: InfoSide,
+    position: SweGroupPosition,
     onSideChange: (InfoSide) -> Unit,
     onChange: (SweWidget) -> Unit,
     onDismiss: () -> Unit,
@@ -507,7 +525,9 @@ private fun SweWidgetSheet(
             )
 
             // The widget's own settings
-            widget.Controls(onChange)
+            CompositionLocalProvider(LocalSweGroupPosition provides position) {
+                widget.Controls(onChange)
+            }
         }
     }
 }

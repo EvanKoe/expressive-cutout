@@ -626,9 +626,15 @@
     <string name="empty_info_battery_pct_sign" formatted="false">Show % sign</string>
     <string name="empty_info_battery_pct_sign_desc" formatted="false">Add a % after the battery level</string>
     <string name="empty_info_battery_pct_color">Percentage color</string>
+    <string name="empty_info_battery_look">Style</string>
+    <string name="empty_info_battery_look_pill">Pill</string>
+    <string name="empty_info_battery_look_circle">Circle</string>
+    <string name="empty_info_battery_pct_show">Show percentage</string>
+    <string name="empty_info_battery_pct_show_desc">Show the battery level inside the circle</string>
     <string name="shows_when_empty_click_none">None</string>
     <string name="shows_when_empty_click_open_app">Open app</string>
     <string name="shows_when_empty_click_open_center">Shortcuts</string>
+    <string name="shows_when_empty_click_open_notifications">Open notification panel</string>
     <string name="shows_when_empty_choose_app">Choose app</string>
     <string name="shows_when_empty_no_app">No app selected</string>
     <string name="center_shortcuts_title">Shortcuts</string>
@@ -782,6 +788,19 @@
     <string name="select_all">Select all</string>
     <string name="deselect_all">Deselect all</string>
     <string name="widgets_customText_title">Custom text</string>
+    <string name="widgets_spacer_title">Spacer</string>
+    <string name="widgets_spacer_flex_title">Flexible</string>
+    <string name="widgets_spacer_flex_desc">Fills all the room left on its side, up to the maximum width</string>
+    <string name="widgets_soundMode_title">Sound mode</string>
+    <string name="widgets_soundMode_icon_color">Icon color</string>
+    <string name="widgets_soundMode_background_color">Background color</string>
+    <string name="widgets_wifi_title">Wi-Fi</string>
+    <string name="widgets_network_title">Network</string>
+    <string name="widgets_network_hide_on_wifi">Hide when Wi-Fi is connected</string>
+    <string name="widgets_network_hide_on_wifi_desc">Show the mobile network only while the phone is not on Wi-Fi.</string>
+    <string name="widgets_network_label_side">Text position</string>
+    <string name="widgets_network_text">Network text</string>
+    <string name="widgets_background_corner_auto">This widget sits next to another widget with a background, so its corners are set automatically.</string>
     <string name="save">Save</string>
     <string name="weight">Weight</string>
     <string name="width">Width</string>

@@ -606,9 +606,15 @@
     <string name="empty_info_battery_pct_sign" formatted="false">Afficher le symbole %</string>
     <string name="empty_info_battery_pct_sign_desc" formatted="false">Ajoute un % après le niveau de batterie</string>
     <string name="empty_info_battery_pct_color">Couleur du pourcentage</string>
+    <string name="empty_info_battery_look">Style</string>
+    <string name="empty_info_battery_look_pill">Pilule</string>
+    <string name="empty_info_battery_look_circle">Cercle</string>
+    <string name="empty_info_battery_pct_show">Afficher le pourcentage</string>
+    <string name="empty_info_battery_pct_show_desc">Affiche le niveau de batterie dans le cercle</string>
     <string name="shows_when_empty_click_none">Aucune action</string>
     <string name="shows_when_empty_click_open_app">Ouvrir une application</string>
     <string name="shows_when_empty_click_open_center">Raccourcis</string>
+    <string name="shows_when_empty_click_open_notifications">Ouvrir le volet des notifications</string>
     <string name="shows_when_empty_choose_app">Choisir une application</string>
     <string name="shows_when_empty_no_app">Aucune application sélectionnée</string>
     <string name="center_shortcuts_title">Raccourcis</string>
@@ -759,6 +765,19 @@
     <string name="select_all">Tout sélectionner</string>
     <string name="deselect_all">Tout désélectionner</string>
     <string name="widgets_customText_title">Texte personnalisé</string>
+    <string name="widgets_spacer_title">Espace</string>
+    <string name="widgets_spacer_flex_title">Flexible</string>
+    <string name="widgets_spacer_flex_desc">Occupe toute la place restante de son côté, jusqu’à la largeur maximale</string>
+    <string name="widgets_soundMode_title">Mode sonore</string>
+    <string name="widgets_soundMode_icon_color">Couleur de l\'icône</string>
+    <string name="widgets_soundMode_background_color">Couleur de fond</string>
+    <string name="widgets_wifi_title">Wi-Fi</string>
+    <string name="widgets_network_title">Réseau mobile</string>
+    <string name="widgets_network_hide_on_wifi">Masquer si le Wi-Fi est connecté</string>
+    <string name="widgets_network_hide_on_wifi_desc">Afficher le réseau mobile uniquement quand le téléphone n\'est pas en Wi-Fi.</string>
+    <string name="widgets_network_label_side">Position du texte</string>
+    <string name="widgets_network_text">Texte du réseau</string>
+    <string name="widgets_background_corner_auto">Ce widget est à côté d’un autre widget avec un fond, ses coins sont donc gérés automatiquement.</string>
     <string name="save">Sauvegarder</string>
     <string name="weight">Gras</string>
     <string name="width">Largeur</string>
