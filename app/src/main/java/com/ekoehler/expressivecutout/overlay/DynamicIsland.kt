@@ -4163,6 +4163,8 @@ private const val LIKE_ICON_SIZE_DP = 22
  * media session only republishes on a real change, never on a tick — so this drives its own clock
  * while playback runs and extrapolates from that anchor. A session that publishes no track length
  * (a live stream) gets the indeterminate bar instead, matching the notification tile's.
+ *
+ * @param color Colour of the filled bar; the track is the same colour at [MEDIA_PROGRESS_TRACK_ALPHA].
  */
 @Composable
 private fun MediaProgressBar(progress: MediaProgress?, color: Color) {
@@ -4198,8 +4200,6 @@ private fun MediaProgressBar(progress: MediaProgress?, color: Color) {
         trackColor = trackColor,
         isWavy = progress.speed != 0f,
         animated = false,
- *
- * @param color Colour of the filled bar; the track is the same colour at [MEDIA_PROGRESS_TRACK_ALPHA].
     )
 //    LinearProgressIndicator(
 //        progress = { fraction },
