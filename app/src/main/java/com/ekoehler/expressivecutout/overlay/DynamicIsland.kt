@@ -200,9 +200,12 @@ import com.ekoehler.expressivecutout.data.DEFAULT_CAMERA_RADIUS_DP
 import com.ekoehler.expressivecutout.data.CutoutColor
 import com.ekoehler.expressivecutout.data.EmptyPillInfoSettings
 import com.ekoehler.expressivecutout.data.asEmptyInfoCutout
+import com.ekoehler.expressivecutout.data.emptyInfoSideRoomDp
 import com.ekoehler.expressivecutout.data.asHiddenEmptyCutout
 import com.ekoehler.expressivecutout.data.BehaviourSettings
 import com.ekoehler.expressivecutout.events.BatteryStatus
+import com.ekoehler.expressivecutout.events.CellStatus
+import com.ekoehler.expressivecutout.events.WifiStatus
 import com.ekoehler.expressivecutout.data.GestureAction
 import com.ekoehler.expressivecutout.data.IconSource
 import com.ekoehler.expressivecutout.data.CALL_MAX_WIDTH_PERCENT
@@ -339,6 +342,9 @@ private const val MEDIA_PROGRESS_HEIGHT_DP = 4
  * it the bar reads as glued to the album row above and the transport buttons below.
  */
 private const val MEDIA_PROGRESS_GAP_DP = 6
+
+/** Alpha applied to the progress bar's colour to derive its track, so one picked colour drives both. */
+private const val MEDIA_PROGRESS_TRACK_ALPHA = 0.3f
 
 /**
  * Extra height added to the expanded music tile when it shows the progress bar: the bar itself, its
@@ -544,6 +550,8 @@ fun DynamicIsland(
     canTurnOffHotspot: Boolean = false,
     onTurnOffHotspot: () -> Unit = {},
     battery: BatteryStatus? = null,
+    wifi: WifiStatus? = null,
+    cell: CellStatus? = null,
     emptyOpensCenter: Boolean = false,
     centerShortcuts: List<CenterShortcut> = emptyList(),
     centerShowLabels: Boolean = true,
@@ -736,15 +744,16 @@ fun DynamicIsland(
     val emptyDotsLeftDp = if (permissionDotsOnLeft) emptyDotRoomDp else 0f
     val emptyDotsRightDp = if (permissionDotsOnLeft) 0f else emptyDotRoomDp
 
-    val emptyPillCutout = remember(collapsed, emptyInfo, unreadCounts, battery != null, displayWidthDp, density, cameraRightEdgeDp, isStickToCamera, emptyDotsLeftDp, emptyDotsRightDp, showEmptyCutout, hiddenEmptyWidthPercent) {
+    val emptyPillCutout = remember(collapsed, emptyInfo, unreadCounts, battery != null, wifi != null, cell != null, displayWidthDp, density, cameraRightEdgeDp, isStickToCamera, emptyDotsLeftDp, emptyDotsRightDp, showEmptyCutout, hiddenEmptyWidthPercent) {
         if (isStickToCamera) {
             collapsed
         } else if (!showEmptyCutout) {
             collapsed.asHiddenEmptyCutout(hiddenEmptyWidthPercent)
         } else {
-            val sweData = SweData(unreadCounts, battery)
+            val sweData = SweData(unreadCounts, battery, wifi, cell)
             val (left, right) = emptyPillSideWidthsDp(
                 emptyInfo, collapsed.heightDp, density, sweData, emptyDotsLeftDp, emptyDotsRightDp,
+                emptyInfoSideRoomDp(displayWidthDp, cameraRightEdgeDp),
             )
             collapsed.asEmptyInfoCutout(
                 displayWidthDp, left, right, cameraRightEdgeDp,
@@ -1364,7 +1373,14 @@ fun DynamicIsland(
                                     },
                                 )
                             } else if (!isStickToCamera) {
-                                EmptyPillInfoContent(emptyInfo, collapsed.heightDp, SweData(unreadCounts, battery), emptyDotsLeftDp, emptyDotsRightDp)
+                                EmptyPillInfoContent(
+                                    emptyInfo,
+                                    collapsed.heightDp,
+                                    SweData(unreadCounts, battery, wifi, cell),
+                                    emptyDotsLeftDp,
+                                    emptyDotsRightDp,
+                                    sideRoomDp = emptyInfoSideRoomDp(displayWidthDp, cameraRightEdgeDp),
+                                )
                             }
                         } else {
                             shownEvent?.let { e ->
@@ -1435,6 +1451,7 @@ fun DynamicIsland(
                                         trailingInsetDp = collapsedTrailingInsetDp,
                                         iconPop = iconPop,
                                         hotspot = hotspot,
+                                        progressBarColor = appearance.progressBarColor,
                                     )
                                 }
                             }
@@ -1904,6 +1921,7 @@ fun IslandPreview(
                 topMarginDp = topMarginDp,
                 replyingTo = null,
                 replySent = false,
+                progressData = event.progressData,
                 onAction = {},
                 onStartReply = {},
                 onCancelReply = {},
@@ -1915,7 +1933,7 @@ fun IslandPreview(
                 },
             )
         } else {
-            CollapsedContent(event, heightDp)
+            CollapsedContent(event, heightDp, progressBarColor = appearance.progressBarColor)
         }
     }
 }
@@ -2282,6 +2300,7 @@ internal fun EventBadge(
  *   here because the collapsed content re-enters composition every time the island collapses back
  *   from expanded, which would otherwise re-fire the pop on a collapse. Null (the settings preview)
  *   leaves the badge at rest.
+ * @param progressBarColor the user's chosen colour for the progress ring; null keeps the theme's.
  */
 @Composable
 private fun CollapsedContent(
@@ -2291,6 +2310,7 @@ private fun CollapsedContent(
     trailingInsetDp: Int = 0,
     iconPop: Animatable<Float, AnimationVector1D>? = null,
     hotspot: HotspotState = HotspotState(),
+    progressBarColor: CutoutColor? = null,
 ) {
     // The music tile's single transport button, opposite its cover. Never on the stuck-to-camera
     // pill (barely wider than the badge) nor beside the tiny player, which has no room for it.
@@ -2349,6 +2369,7 @@ private fun CollapsedContent(
                 heightDp = heightDp,
                 trailingInsetDp = trailingInsetDp,
                 modifier = Modifier.align(Alignment.CenterEnd),
+                customColor = progressBarColor?.resolve(event.primaryColor(), event.primaryColor()),
             )
         }
         rightButton?.let { action ->
@@ -2510,10 +2531,34 @@ private const val TINY_INSET_FRACTION = 0.18f
 /** The glyph the tiny cutout carries for a call, standing in for the event's contact avatar. */
 private val TINY_CALL_GLYPH = IslandIcon.Vector(Icons.Rounded.PhoneInTalk)
 
+/** Opacity of the collapsed ring's track once the download completes, faded behind the fill disc. */
+private const val PROGRESS_TRACK_ALPHA = 0.2f
+
+/** How far a custom progress colour is blended toward white to derive its track. */
+private const val CUSTOM_TRACK_LIGHTEN = 0.5f
+
+/** Opacity of the track derived from a custom progress colour. */
+private const val CUSTOM_TRACK_ALPHA = 0.7f
+
+/**
+ * The bar colour and track colour for a progress indicator, as a pair. A null [custom] keeps the
+ * theme's primary and primaryContainer; otherwise the track is [custom] lightened by
+ * [CUSTOM_TRACK_LIGHTEN] at [CUSTOM_TRACK_ALPHA].
+ */
+@Composable
+private fun progressColors(custom: Color?): Pair<Color, Color> =
+    if (custom != null) {
+        custom to lerp(custom, Color.White, CUSTOM_TRACK_LIGHTEN).copy(alpha = CUSTOM_TRACK_ALPHA)
+    } else {
+        MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.primaryContainer
+    }
+
 /**
  * A circular progress indicator on the trailing edge of the collapsed island. Sweeps from 0% to
  * 100% while in progress, and upon completion seamlessly fills in, bounces in a checkmark, and
  * emits an expanding radiating pulse wave.
+ *
+ * @param customColor the user's progress colour, already resolved; null keeps the theme colours.
  */
 @Composable
 private fun CollapsedProgressIndicator(
@@ -2521,12 +2566,17 @@ private fun CollapsedProgressIndicator(
     heightDp: Int,
     trailingInsetDp: Int,
     modifier: Modifier = Modifier,
+    customColor: Color? = null,
 ) {
     val indicatorSize = (heightDp * 0.5f).dp
     val strokeWidth = (heightDp * 0.06f).dp
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val primaryContainer = MaterialTheme.colorScheme.primaryContainer
-    val onPrimaryColor = MaterialTheme.colorScheme.onPrimary
+    val (primaryColor, primaryContainer) = progressColors(customColor)
+    // Black or white by luminance so the tick stays readable on any custom fill
+    val onPrimaryColor = when {
+        customColor == null -> MaterialTheme.colorScheme.onPrimary
+        customColor.luminance() > 0.5f -> Color.Black
+        else -> Color.White
+    }
 
     val indicatorModifier = modifier
         .padding(end = (heightDp * COLLAPSED_TRAILING_INSET_FRACTION).dp + trailingInsetDp.dp)
@@ -2613,7 +2663,7 @@ private fun CollapsedProgressIndicator(
             progress = { animatedFraction },
             modifier = Modifier.size(indicatorSize),
             color = primaryColor,
-            trackColor = if (isComplete) primaryColor.copy(alpha = 0.2f) else primaryContainer,
+            trackColor = if (isComplete) primaryColor.copy(alpha = PROGRESS_TRACK_ALPHA) else primaryContainer,
             strokeWidth = strokeWidth,
             strokeCap = ProgressIndicatorDefaults.LinearStrokeCap,
         )
@@ -3017,10 +3067,14 @@ fun formatNotificationHeader(
 @Composable
 fun rememberRelativeTime(postTimeMs: Long?): String? {
     if (postTimeMs == null) return null
-    val relativeTime by produceState(initialValue = formatRelativeTime(postTimeMs), key1 = postTimeMs) {
+    val context = LocalContext.current
+    val relativeTime by produceState(
+        initialValue = NotificationHeaderResolver.formatLocalizedRelativeTime(context, postTimeMs),
+        key1 = postTimeMs, key2 = context.resources.configuration,
+    ) {
         while (true) {
             delay(1_000L)
-            value = formatRelativeTime(postTimeMs)
+            value = NotificationHeaderResolver.formatLocalizedRelativeTime(context, postTimeMs)
         }
     }
     return relativeTime
@@ -3269,6 +3323,8 @@ private fun ExpandedContent(
                         }
                     }
 
+                    val (progressBarColor, progressTrackColor) =
+                        progressColors(appearance.progressBarColor?.resolve(eventColor, eventColor))
                     var lastProgressData by remember { mutableStateOf(progressData) }
                     if (progressData != null) lastProgressData = progressData
                     AnimatedVisibility(visible = progressData != null && !progressData.isComplete) {
@@ -3285,8 +3341,8 @@ private fun ExpandedContent(
                             if (p.isIndeterminate) {
                                 LinearProgressIndicator(
                                     modifier = barModifier,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    trackColor = MaterialTheme.colorScheme.primaryContainer,
+                                    color = progressBarColor,
+                                    trackColor = progressTrackColor,
                                     strokeCap = ProgressIndicatorDefaults.LinearStrokeCap,
                                 )
                             } else {
@@ -3299,8 +3355,8 @@ private fun ExpandedContent(
                                 LinearProgressIndicator(
                                     progress = { animatedFraction },
                                     modifier = barModifier,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    trackColor = MaterialTheme.colorScheme.primaryContainer,
+                                    color = progressBarColor,
+                                    trackColor = progressTrackColor,
                                     strokeCap = ProgressIndicatorDefaults.LinearStrokeCap,
                                 )
                             }
@@ -3765,7 +3821,7 @@ private fun SegmentedReplyRow(
         val cancel = @Composable { shape: Shape ->
             ReplySegmentButton(
                 icon = Icons.Rounded.Close,
-                contentDescription = "Cancel reply",
+                contentDescription = stringResource(R.string.cd_cancel_reply),
                 container = LocalContentColor.current.copy(alpha = 0.12f),
                 content = cancelColor ?: LocalContentColor.current.copy(alpha = 0.7f),
                 shape = shape,
@@ -3790,7 +3846,7 @@ private fun SegmentedReplyRow(
         val sendEnabled = text.isNotBlank()
         ReplySegmentButton(
             icon = Icons.AutoMirrored.Rounded.Send,
-            contentDescription = "Send reply",
+            contentDescription = stringResource(R.string.cd_send_reply),
             container = if (sendEnabled) sendColor else LocalContentColor.current.copy(alpha = 0.12f),
             content = when {
                 !sendEnabled -> LocalContentColor.current.copy(alpha = 0.4f)
@@ -3896,7 +3952,7 @@ private fun ReplyCancelButton(
     ) {
         Icon(
             imageVector = Icons.Rounded.Close,
-            contentDescription = "Cancel reply",
+            contentDescription = stringResource(R.string.cd_cancel_reply),
             tint = cancelColor ?: LocalContentColor.current.copy(alpha = 0.7f),
             modifier = Modifier.size(24.dp),
         )
@@ -3927,7 +3983,7 @@ private fun ReplySendButton(
     ) {
         Icon(
             imageVector = Icons.AutoMirrored.Rounded.Send,
-            contentDescription = "Send reply",
+            contentDescription = stringResource(R.string.cd_send_reply),
             modifier = Modifier.size(22.dp),
         )
     }
@@ -4038,11 +4094,15 @@ private fun MediaExpandedContent(
                 like?.let { LikeButton(it) }
             }
 
-            event.media?.takeIf { it.showProgress }?.let {
+            event.media?.takeIf { it.showProgress }?.let { media ->
+                val eventColor = event.primaryColor()
+                val progressColor = media.progressColor
+                    ?.resolve(appColor = eventColor, adaptiveColor = eventColor)
+                    ?: MaterialTheme.colorScheme.primary
                 // The column's own row spacing alone leaves the bar crowded between the artwork row
                 // above and the transport controls below, so it gets a gap of its own on each side.
                 Box(modifier = Modifier.padding(vertical = MEDIA_PROGRESS_GAP_DP.dp)) {
-                    MediaProgressBar(progress = nowPlaying?.progress)
+                    MediaProgressBar(progress = nowPlaying?.progress, color = progressColor)
                 }
             }
 
@@ -4103,11 +4163,12 @@ private const val LIKE_ICON_SIZE_DP = 22
  * media session only republishes on a real change, never on a tick — so this drives its own clock
  * while playback runs and extrapolates from that anchor. A session that publishes no track length
  * (a live stream) gets the indeterminate bar instead, matching the notification tile's.
+ *
+ * @param color Colour of the filled bar; the track is the same colour at [MEDIA_PROGRESS_TRACK_ALPHA].
  */
 @Composable
-private fun MediaProgressBar(progress: MediaProgress?) {
-    val color = MaterialTheme.colorScheme.primary
-    val trackColor = MaterialTheme.colorScheme.primaryContainer
+private fun MediaProgressBar(progress: MediaProgress?, color: Color) {
+    val trackColor = color.copy(alpha = MEDIA_PROGRESS_TRACK_ALPHA)
 
     if (progress?.durationMs == null) {
         LinearProgressIndicator(
@@ -4729,7 +4790,7 @@ private fun CallSingleRowContent(
                     val fill = call.incomingAnswerColor.resolve()
                     CallCircleButton(
                         icon = Icons.Rounded.Call,
-                        description = "Answer",
+                        description = stringResource(R.string.cd_answer_call),
                         container = fill,
                         content = if (fill.luminance() > 0.5f) PILL_TEXT_COLOR_DARK else PILL_TEXT_COLOR,
                         onClick = { onAction(answer) },
@@ -4739,7 +4800,7 @@ private fun CallSingleRowContent(
                     val fill = call.incomingHangUpColor.resolve()
                     CallCircleButton(
                         icon = Icons.Rounded.CallEnd,
-                        description = "Decline",
+                        description = stringResource(R.string.cd_decline_call),
                         container = fill,
                         content = if (fill.luminance() > 0.5f) PILL_TEXT_COLOR_DARK else PILL_TEXT_COLOR,
                         onClick = { onAction(hangUp) },
@@ -4749,7 +4810,7 @@ private fun CallSingleRowContent(
                 val fill = call.hangUpColor.resolve()
                 CallCircleButton(
                     icon = Icons.Rounded.CallEnd,
-                    description = "Hang up",
+                    description = stringResource(R.string.cd_hang_up),
                     container = fill,
                     content = if (fill.luminance() > 0.5f) PILL_TEXT_COLOR_DARK else PILL_TEXT_COLOR,
                     onClick = { onAction(hangUp) },

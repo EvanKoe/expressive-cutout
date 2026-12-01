@@ -24,8 +24,8 @@ android {
         applicationId = "com.ekoehler.expressivecutout"
         minSdk = 29
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.4.1-beta"
+        versionCode = 9
+        versionName = "0.4.2-beta"
     }
 
 	signingConfigs {

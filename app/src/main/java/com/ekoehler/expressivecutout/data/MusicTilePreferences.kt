@@ -140,6 +140,8 @@ data class MusicTileSettings(
     val playPauseTextWidth: Float = DEFAULT_TEXT_WIDTH,
     /** Show a playback progress bar under the transport controls. */
     val showProgress: Boolean = DEFAULT_SHOW_PROGRESS,
+    /** Colour of the playback bar; null keeps the theme's primary. */
+    val progressColor: CutoutColor? = null,
     /**
      * Replace the music tile's normal cutout with the tiny cutout: a small pill carrying only the
      * note glyph and the album cover. Tapping it still opens the expanded cutout.
@@ -225,6 +227,7 @@ class MusicTilePreferences(private val context: Context) : JsonSerializable {
                     .coerceIn(MusicButtonStyle.MIN_BLUR_RADIUS, MusicButtonStyle.MAX_BLUR_RADIUS),
             ),
             showProgress = prefs[SHOW_PROGRESS] ?: MusicTileSettings.DEFAULT_SHOW_PROGRESS,
+            progressColor = CutoutColor.deserialize(prefs[PROGRESS_COLOR]),
             miniPlayer = prefs[MINI_PLAYER] ?: MusicTileSettings.DEFAULT_MINI_PLAYER,
             rightButton = prefs[RIGHT_BUTTON] ?: MusicTileSettings.DEFAULT_RIGHT_BUTTON,
             rightButtonAction = prefs[RIGHT_BUTTON_ACTION]
@@ -272,6 +275,7 @@ class MusicTilePreferences(private val context: Context) : JsonSerializable {
             put("visibleInPlayerApp", s.visibleInPlayerApp)
             put("showControls", s.showControls)
             put("showProgress", s.showProgress)
+            put("progressColor", s.progressColor?.serialize() ?: JSONObject.NULL)
             put("miniPlayer", s.miniPlayer)
             put("rightButton", s.rightButton)
             put("rightButtonAction", s.rightButtonAction.name)
@@ -323,6 +327,11 @@ class MusicTilePreferences(private val context: Context) : JsonSerializable {
             if (obj.has("visibleInPlayerApp")) prefs[VISIBLE_IN_PLAYER_APP] = obj.getBoolean("visibleInPlayerApp")
             if (obj.has("showControls")) prefs[SHOW_CONTROLS] = obj.getBoolean("showControls")
             if (obj.has("showProgress")) prefs[SHOW_PROGRESS] = obj.getBoolean("showProgress")
+            if (obj.has("progressColor")) {
+                val raw = if (obj.isNull("progressColor")) null else obj.optString("progressColor")
+                val color = CutoutColor.deserialize(raw)
+                if (color == null) prefs.remove(PROGRESS_COLOR) else prefs[PROGRESS_COLOR] = color.serialize()
+            }
             if (obj.has("miniPlayer")) prefs[MINI_PLAYER] = obj.getBoolean("miniPlayer")
             if (obj.has("rightButton")) prefs[RIGHT_BUTTON] = obj.getBoolean("rightButton")
             runCatching { MusicRightButtonAction.valueOf(obj.optString("rightButtonAction")) }
@@ -488,6 +497,15 @@ class MusicTilePreferences(private val context: Context) : JsonSerializable {
         it[SHOW_PROGRESS] = enabled
     }
 
+    /** A null [color] clears the override, restoring the theme's primary. */
+    suspend fun setProgressColor(color: CutoutColor?) = context.musicTileDataStore.edit {
+        if (color == null) {
+            it.remove(PROGRESS_COLOR)
+        } else {
+            it[PROGRESS_COLOR] = color.serialize()
+        }
+    }
+
     suspend fun setMiniPlayer(enabled: Boolean) = context.musicTileDataStore.edit {
         it[MINI_PLAYER] = enabled
     }
@@ -619,6 +637,7 @@ class MusicTilePreferences(private val context: Context) : JsonSerializable {
         val SKIP_BLUR_RADIUS = intPreferencesKey("skip_button_blur_radius")
         val PLAY_PAUSE_BLUR_RADIUS = intPreferencesKey("play_pause_button_blur_radius")
         val SHOW_PROGRESS = booleanPreferencesKey("show_current_progress")
+        val PROGRESS_COLOR = stringPreferencesKey("progress_color")
         val MINI_PLAYER = booleanPreferencesKey("mini_player")
         val RIGHT_BUTTON = booleanPreferencesKey("right_button")
         val RIGHT_BUTTON_ACTION = stringPreferencesKey("right_button_action")

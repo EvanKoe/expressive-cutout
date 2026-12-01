@@ -42,6 +42,7 @@ data class AppearanceSettings(
     val appNameColor: CutoutColor? = null,
     val timestampColor: CutoutColor? = null,
     val titleColor: CutoutColor? = null,
+    val progressBarColor: CutoutColor? = null,
     val showSourceAppName: Boolean = DEFAULT_SHOW_SOURCE_APP_NAME,
     val showTimestamp: Boolean = DEFAULT_SHOW_TIMESTAMP,
     val showFullNotificationText: Boolean = DEFAULT_SHOW_FULL_NOTIFICATION_TEXT,
@@ -135,6 +136,7 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
             appNameColor = CutoutColor.deserialize(prefs[APP_NAME_COLOR]),
             timestampColor = CutoutColor.deserialize(prefs[TIMESTAMP_COLOR]),
             titleColor = CutoutColor.deserialize(prefs[TITLE_COLOR]),
+            progressBarColor = CutoutColor.deserialize(prefs[PROGRESS_BAR_COLOR]),
             showSourceAppName = prefs[SHOW_SOURCE_APP_NAME] ?: AppearanceSettings.DEFAULT_SHOW_SOURCE_APP_NAME,
             showTimestamp = prefs[SHOW_TIMESTAMP] ?: AppearanceSettings.DEFAULT_SHOW_TIMESTAMP,
             showFullNotificationText = prefs[SHOW_FULL_NOTIFICATION_TEXT] ?: AppearanceSettings.DEFAULT_SHOW_FULL_NOTIFICATION_TEXT,
@@ -188,6 +190,7 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
             put("appNameColor", s.appNameColor?.serialize() ?: JSONObject.NULL)
             put("timestampColor", s.timestampColor?.serialize() ?: JSONObject.NULL)
             put("titleColor", s.titleColor?.serialize() ?: JSONObject.NULL)
+            put("progressBarColor", s.progressBarColor?.serialize() ?: JSONObject.NULL)
             put("showSourceAppName", s.showSourceAppName)
             put("showTimestamp", s.showTimestamp)
             put("showFullNotificationText", s.showFullNotificationText)
@@ -237,6 +240,7 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
             it.applyNullableColor(obj, "appNameColor", APP_NAME_COLOR)
             it.applyNullableColor(obj, "timestampColor", TIMESTAMP_COLOR)
             it.applyNullableColor(obj, "titleColor", TITLE_COLOR)
+            it.applyNullableColor(obj, "progressBarColor", PROGRESS_BAR_COLOR)
             if (obj.has("showSourceAppName")) it[SHOW_SOURCE_APP_NAME] = obj.getBoolean("showSourceAppName")
             if (obj.has("showTimestamp")) it[SHOW_TIMESTAMP] = obj.getBoolean("showTimestamp")
             if (obj.has("showFullNotificationText")) it[SHOW_FULL_NOTIFICATION_TEXT] = obj.getBoolean("showFullNotificationText")
@@ -355,6 +359,9 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
 
     /** A null [color] clears the override, so the title follows the general text colour. */
     suspend fun setTitleColor(color: CutoutColor?) = writeNullableColor(TITLE_COLOR, color)
+
+    /** A null [color] clears the override, so progress bars follow the default accent colour. */
+    suspend fun setProgressBarColor(color: CutoutColor?) = writeNullableColor(PROGRESS_BAR_COLOR, color)
 
     /** Stores [color] under [key], or removes the key when [color] is null. */
     private suspend fun writeNullableColor(key: Preferences.Key<String>, color: CutoutColor?) {
@@ -494,6 +501,7 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
         val APP_NAME_COLOR = stringPreferencesKey("app_name_color")
         val TIMESTAMP_COLOR = stringPreferencesKey("timestamp_color")
         val TITLE_COLOR = stringPreferencesKey("title_color")
+        val PROGRESS_BAR_COLOR = stringPreferencesKey("progress_bar_color")
         val SHOW_SOURCE_APP_NAME = booleanPreferencesKey("show_source_app_name")
         val SHOW_TIMESTAMP = booleanPreferencesKey("show_timestamp")
         val SHOW_FULL_NOTIFICATION_TEXT = booleanPreferencesKey("show_full_notification_text")

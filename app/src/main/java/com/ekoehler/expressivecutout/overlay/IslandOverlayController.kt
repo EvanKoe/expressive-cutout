@@ -66,8 +66,11 @@ import com.ekoehler.expressivecutout.data.DynamicRole
 import com.ekoehler.expressivecutout.data.EmptyPillInfoPreferences
 import com.ekoehler.expressivecutout.data.EmptyPillInfoSettings
 import com.ekoehler.expressivecutout.data.asEmptyInfoCutout
+import com.ekoehler.expressivecutout.data.emptyInfoSideRoomDp
 import com.ekoehler.expressivecutout.data.asHiddenEmptyCutout
 import com.ekoehler.expressivecutout.events.BatteryBus
+import com.ekoehler.expressivecutout.events.CellBus
+import com.ekoehler.expressivecutout.events.WifiBus
 import com.ekoehler.expressivecutout.data.DynamicTilePreferences
 import com.ekoehler.expressivecutout.data.EventPreferences
 import com.ekoehler.expressivecutout.data.IconPreferences
@@ -92,6 +95,8 @@ import com.ekoehler.expressivecutout.data.TimerTileSettings
 import com.ekoehler.expressivecutout.service.CutoutNotificationListenerService
 import com.ekoehler.expressivecutout.swe.SweData
 import com.ekoehler.expressivecutout.system.HotspotClients
+import com.ekoehler.expressivecutout.system.LocalizedOverlayContent
+import com.ekoehler.expressivecutout.system.LocalizedStrings
 import com.ekoehler.expressivecutout.system.ShizukuState
 import com.ekoehler.expressivecutout.system.ShizukuStatus
 import android.widget.Toast
@@ -131,6 +136,8 @@ import kotlin.math.roundToInt
  * where that isn't available.
  */
 class IslandOverlayController(private val context: Context) {
+
+    private val strings = LocalizedStrings(context)
 
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private val windowManager = requireNotNull(context.getSystemService<WindowManager>())
@@ -351,9 +358,9 @@ class IslandOverlayController(private val context: Context) {
         IslandEvent(
             id = -1L,
             icon = IslandIcon.Vector(Icons.Rounded.Tune),
-            label = context.getString(R.string.preview_label),
-            detail = context.getString(R.string.preview_detail),
-            appName = context.getString(R.string.app_name),
+            label = strings.get(R.string.preview_label),
+            detail = strings.get(R.string.preview_detail),
+            appName = strings.get(R.string.app_name),
             postTimeMs = System.currentTimeMillis(),
             accent = Color(0xFF60A5FA),
             appColor = Color(0xFF60A5FA),
@@ -721,6 +728,8 @@ class IslandOverlayController(private val context: Context) {
                 val hotspot by HotspotClients.state.collectAsStateWithLifecycle()
                 val shizukuStatus by ShizukuState.status.collectAsStateWithLifecycle()
                 val battery by BatteryBus.status.collectAsStateWithLifecycle()
+                val wifi by WifiBus.status.collectAsStateWithLifecycle()
+                val cell by CellBus.status.collectAsStateWithLifecycle()
                 val cameraLeftDp by cameraLeftEdgeDp.collectAsStateWithLifecycle()
                 val orientation by orientationState.collectAsStateWithLifecycle()
                 val rotation by rotationState.collectAsStateWithLifecycle()
@@ -740,76 +749,80 @@ class IslandOverlayController(private val context: Context) {
                     behaviour.horizontalCutoutMode == HorizontalCutoutMode.STICK_TO_CAMERA
                 val rot270 = rotation == Surface.ROTATION_270
 
-                ExpressiveCutoutTheme {
-                    DynamicIsland(
-                        event = event,
-                        collapsed = layout.collapsed,
-                        expanded = layout.expanded,
-                        displayWidthDp = widthDp,
-                        displayWidthExactDp = exactWidthDp,
-                        cameraRightEdgeDp = cameraRightDp,
-                        cameraLeftEdgeDp = cameraLeftDp,
-                        forcedExpanded = effectiveForced,
-                        collapseTrigger = collapse,
-                        isStickToCamera = isStickToCamera,
-                        isRotation270 = rot270,
-                        snapGeometry = snapGeometry,
-                        offsetYDp = layout.collapsed.offsetYDp,
-                        animationStyle = behaviour.animationStyle,
-                        animationSpeed = behaviour.animationSpeed,
-                        animationBounce = behaviour.animationBounce,
-                        animationDurationMs = behaviour.animationDurationMs,
-                        autoCollapse = behaviour.expandedAutoCollapse,
-                        autoCollapseMs = behaviour.expandedCollapseSeconds * 1_000L,
-                        appearance = appearance,
-                        showActions = behaviour.showActionButtons,
-                        normalTap = behaviour.normalTap,
-                        normalSwipeUp = behaviour.normalSwipeUp,
-                        expandedTap = behaviour.expandedTap,
-                        expandedSwipeUp = behaviour.expandedSwipeUp,
-                        expandedSwipeDown = behaviour.expandedSwipeDown,
-                        normalSwipeLeft = behaviour.normalSwipeLeft,
-                        normalSwipeRight = behaviour.normalSwipeRight,
-                        expandedSwipeLeft = behaviour.expandedSwipeLeft,
-                        expandedSwipeRight = behaviour.expandedSwipeRight,
-                        showsWhenEmpty = behaviour.emptyPillActive,
-                        showEmptyCutout = behaviour.showEmptyCutout,
-                        hiddenEmptyWidthPercent = behaviour.hiddenEmptyWidthPercent,
-                        emptyInfo = emptyInfo,
-                        unreadCounts = unreadCounts,
-                        hotspot = hotspot,
-                        canTurnOffHotspot = shizukuStatus == ShizukuStatus.READY,
-                        onTurnOffHotspot = ::onTurnOffHotspot,
-                        battery = battery,
-                        emptyOpensCenter = behaviour.showsWhenEmptyClickAction == EmptyClickAction.OPEN_CENTER,
-                        centerShortcuts = behaviour.centerShortcuts,
-                        centerShowLabels = behaviour.centerShowLabels,
-                        centerFillContainers = behaviour.centerFillContainers,
-                        centerThemedIcons = behaviour.centerThemedIcons,
-                        actionButtonAnimation = behaviour.actionButtonAnimation,
-                        vibrateOnTap = behaviour.vibrateOnTap,
-                        hapticsOnPop = behaviour.hapticsOnPop,
-                        statusDotEnabled = behaviour.showStatusDot,
-                        statusDotSide = behaviour.statusDotSide,
-                        permissionDotsEnabled = permissionDotsEnabled || permissionDotPreview,
-                        permissionUsage = permissionUsage,
-                        permissionDotPosition = permissionDotPosition,
-                        permissionDotColors = permissionDotColors,
-                        permissionDotsVertical = permissionDotVertical,
-                        satellite = satellite,
-                        satellitePosition = behaviour.satellitePosition,
-                        onSatelliteClick = ::onSatellitePromote,
-                        onEmptyClick = ::onEmptyClick,
-                        onCenterShortcut = ::onCenterShortcut,
-                        onExpandedChange = ::onExpandedChanged,
-                        onActivate = ::onActivate,
-                        onOpenCall = ::onOpenCall,
-                        onAction = ::onAction,
-                        onReply = ::onReply,
-                        onReplyActiveChange = ::onReplyActive,
-                        onDismiss = ::onDismiss,
-                        onPinToggle = ::onPinToggle,
-                    )
+                LocalizedOverlayContent {
+                    ExpressiveCutoutTheme {
+                        DynamicIsland(
+                            event = event,
+                            collapsed = layout.collapsed,
+                            expanded = layout.expanded,
+                            displayWidthDp = widthDp,
+                            displayWidthExactDp = exactWidthDp,
+                            cameraRightEdgeDp = cameraRightDp,
+                            cameraLeftEdgeDp = cameraLeftDp,
+                            forcedExpanded = effectiveForced,
+                            collapseTrigger = collapse,
+                            isStickToCamera = isStickToCamera,
+                            isRotation270 = rot270,
+                            snapGeometry = snapGeometry,
+                            offsetYDp = layout.collapsed.offsetYDp,
+                            animationStyle = behaviour.animationStyle,
+                            animationSpeed = behaviour.animationSpeed,
+                            animationBounce = behaviour.animationBounce,
+                            animationDurationMs = behaviour.animationDurationMs,
+                            autoCollapse = behaviour.expandedAutoCollapse,
+                            autoCollapseMs = behaviour.expandedCollapseSeconds * 1_000L,
+                            appearance = appearance,
+                            showActions = behaviour.showActionButtons,
+                            normalTap = behaviour.normalTap,
+                            normalSwipeUp = behaviour.normalSwipeUp,
+                            expandedTap = behaviour.expandedTap,
+                            expandedSwipeUp = behaviour.expandedSwipeUp,
+                            expandedSwipeDown = behaviour.expandedSwipeDown,
+                            normalSwipeLeft = behaviour.normalSwipeLeft,
+                            normalSwipeRight = behaviour.normalSwipeRight,
+                            expandedSwipeLeft = behaviour.expandedSwipeLeft,
+                            expandedSwipeRight = behaviour.expandedSwipeRight,
+                            showsWhenEmpty = behaviour.emptyPillActive,
+                            showEmptyCutout = behaviour.showEmptyCutout,
+                            hiddenEmptyWidthPercent = behaviour.hiddenEmptyWidthPercent,
+                            emptyInfo = emptyInfo,
+                            unreadCounts = unreadCounts,
+                            hotspot = hotspot,
+                            canTurnOffHotspot = shizukuStatus == ShizukuStatus.READY,
+                            onTurnOffHotspot = ::onTurnOffHotspot,
+                            battery = battery,
+                            wifi = wifi,
+                            cell = cell,
+                            emptyOpensCenter = behaviour.showsWhenEmptyClickAction == EmptyClickAction.OPEN_CENTER,
+                            centerShortcuts = behaviour.centerShortcuts,
+                            centerShowLabels = behaviour.centerShowLabels,
+                            centerFillContainers = behaviour.centerFillContainers,
+                            centerThemedIcons = behaviour.centerThemedIcons,
+                            actionButtonAnimation = behaviour.actionButtonAnimation,
+                            vibrateOnTap = behaviour.vibrateOnTap,
+                            hapticsOnPop = behaviour.hapticsOnPop,
+                            statusDotEnabled = behaviour.showStatusDot,
+                            statusDotSide = behaviour.statusDotSide,
+                            permissionDotsEnabled = permissionDotsEnabled || permissionDotPreview,
+                            permissionUsage = permissionUsage,
+                            permissionDotPosition = permissionDotPosition,
+                            permissionDotColors = permissionDotColors,
+                            permissionDotsVertical = permissionDotVertical,
+                            satellite = satellite,
+                            satellitePosition = behaviour.satellitePosition,
+                            onSatelliteClick = ::onSatellitePromote,
+                            onEmptyClick = ::onEmptyClick,
+                            onCenterShortcut = ::onCenterShortcut,
+                            onExpandedChange = ::onExpandedChanged,
+                            onActivate = ::onActivate,
+                            onOpenCall = ::onOpenCall,
+                            onAction = ::onAction,
+                            onReply = ::onReply,
+                            onReplyActiveChange = ::onReplyActive,
+                            onDismiss = ::onDismiss,
+                            onPinToggle = ::onPinToggle,
+                        )
+                    }
                 }
             }
         }
@@ -936,7 +949,7 @@ class IslandOverlayController(private val context: Context) {
         scope.launch(Dispatchers.IO) {
             if (!HotspotClients.stopHotspot()) {
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(context, R.string.hotspot_turn_off_failed, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, strings.get(R.string.hotspot_turn_off_failed), Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -1067,7 +1080,7 @@ class IslandOverlayController(private val context: Context) {
 
     /**
      * Mirrors the resting pill's info settings into [emptyInfoState], and keeps the window and touch
-     * region in step with the unread count and battery presence, which both change the pill's width.
+     * region in step with the unread count and battery / Wi-Fi presence, which all change the pill's width.
      */
     private fun observeEmptyPillInfo() {
         scope.launch {
@@ -1080,7 +1093,9 @@ class IslandOverlayController(private val context: Context) {
             combine(
                 CutoutNotificationListenerService.unreadCounts,
                 BatteryBus.status.map { it != null },
-            ) { counts, hasBattery -> counts to hasBattery }
+                WifiBus.status.map { it != null },
+                CellBus.status.map { it != null },
+            ) { it.toList() }
                 .distinctUntilChanged()
                 .collect { syncWindowSize() }
         }
@@ -1095,7 +1110,12 @@ class IslandOverlayController(private val context: Context) {
         val behaviour = behaviourState.value
         if (!behaviour.showEmptyCutout) return collapsed.asHiddenEmptyCutout(behaviour.hiddenEmptyWidthPercent)
         val info = emptyInfoState.value
-        val sweData = SweData(CutoutNotificationListenerService.unreadCounts.value, BatteryBus.status.value)
+        val sweData = SweData(
+            CutoutNotificationListenerService.unreadCounts.value,
+            BatteryBus.status.value,
+            WifiBus.status.value,
+            CellBus.status.value,
+        )
         val dotsEnabled = permissionDotEnabledState.value || PermissionDotPreviewBus.active.value
         val dotRoomDp = if (dotsEnabled) {
             emptyPillDotRoomDp(PermissionUsageMonitor.usage.value, collapsed.heightDp, permissionDotVerticalState.value)
@@ -1112,6 +1132,7 @@ class IslandOverlayController(private val context: Context) {
             sweData,
             dotsLeftDp,
             dotsRightDp,
+            emptyInfoSideRoomDp(displayWidthDp.value, cameraRightEdgeDp.value),
         )
         return collapsed.asEmptyInfoCutout(
             displayWidthDp.value, left, right, cameraRightEdgeDp.value,
@@ -1291,7 +1312,7 @@ class IslandOverlayController(private val context: Context) {
                 currentEvent.value = currentEvent.value?.copy(
                     actions = resolver.timerActions(timer.actions),
                     label = timer.label?.takeIf { it.isNotBlank() }
-                        ?: context.getString(DynamicTile.TIMER.labelRes),
+                        ?: strings.get(DynamicTile.TIMER.labelRes),
                 )
                 lastTimerEvent = currentEvent.value
             }
@@ -2567,17 +2588,24 @@ class IslandOverlayController(private val context: Context) {
      */
     /**
      * A tap on the resting (empty) pill. Its behaviour is the user's "On click" choice: [OPEN_APP]
-     * launches the chosen app; [NONE] (and, for now, the reserved [OPEN_CENTER]) do nothing beyond
-     * the press animation the pill already plays.
+     * launches the chosen app; [OPEN_NOTIFICATIONS] pulls down the notification shade; [NONE] and
+     * [OPEN_CENTER] (handled by the pill itself) do nothing beyond the press animation the pill
+     * already plays.
      */
     private fun onEmptyClick() {
         val behaviour = behaviourState.value
-        if (behaviour.showsWhenEmptyClickAction != EmptyClickAction.OPEN_APP) return
-        val packageName = behaviour.showsWhenEmptyClickPackage ?: return
-        val launch = context.packageManager.getLaunchIntentForPackage(packageName)?.apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        } ?: return
-        runCatching { context.startActivity(launch) }
+        when (behaviour.showsWhenEmptyClickAction) {
+            EmptyClickAction.OPEN_APP -> {
+                val packageName = behaviour.showsWhenEmptyClickPackage ?: return
+                val launch = context.packageManager.getLaunchIntentForPackage(packageName)?.apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                } ?: return
+                runCatching { context.startActivity(launch) }
+            }
+            EmptyClickAction.OPEN_NOTIFICATIONS ->
+                CenterShortcutExecutor.execute(CenterShortcut.Global(GlobalAction.NOTIFICATIONS), context)
+            EmptyClickAction.NONE, EmptyClickAction.OPEN_CENTER -> Unit
+        }
     }
 
     /**

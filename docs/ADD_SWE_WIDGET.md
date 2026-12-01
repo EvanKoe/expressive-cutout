@@ -137,7 +137,7 @@ See `BatteryWidget` and `UnreadWidget` for the real thing.
 
 Anything a composable can compute or poll on its own (the time, a date, a countdown) needs no
 plumbing: produce it in `Content` with `remember` / `produceState`. `ClockWidget` does this with
-`rememberMinuteClock()` (in `overlay/EmptyPillInfo.kt`), which ticks once a minute.
+`rememberMinuteClock()` (in `overlay/EmptyPillInfo.kt`), which ticks once a minute. `SoundModeWidget` is the example of a value fed from a system broadcast inside `Content`.
 
 ```kotlin
 @Composable
@@ -177,7 +177,7 @@ This is the one case that touches shared code, once per source, not per widget:
 In [`swe/SweWidgets.kt`](../app/src/main/java/com/ekoehler/expressivecutout/swe/SweWidgets.kt):
 
 ```kotlin
-val all: List<SweWidgetType> = listOf(ClockWidget, UnreadWidget, BatteryWidget, MyWidget)
+val all: List<SweWidgetType> = listOf(ClockWidget, UnreadWidget, BatteryWidget, SoundModeWidget, MyWidget)
 ```
 
 The order here is the order in the "Add widget" sheet.
@@ -193,6 +193,9 @@ Add the title (and any control labels) to `values/strings.xml`, `values-fr-rFR/s
 - **`widthDp` is an estimate.** It runs *before* composition to size the overlay window, so measure
   the widest possible text with `measureDp` (a `Paint`), never with Compose. Too small clips the
   widget. Don't depend on values that tick (the minute, the battery level), or the pill twitches.
+- **`isFlexible` is optional.** Override `val isFlexible: Boolean` to `true` for a widget that
+  takes all the room left on its side (see `SpacerWidget`); `widthDp` is then its minimum.
+  It defaults to `false`, so ordinary widgets need nothing.
 - **`isVisible` false = no width.** Use it to hide a widget with nothing to show (like a count of 0).
 - **Fading out.** If `Content` shows a live value, `remember` the last one so the fade-out
   doesn't flash an empty or zero state. See [Live data](#a-the-value-is-already-in-swedata).
