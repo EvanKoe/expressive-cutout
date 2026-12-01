@@ -1,5 +1,23 @@
 [
   {
+    "version": "0.4.2-beta",
+    "description": "Content colours, new SWE widgets and translations",
+    "features": [
+      "Content colours: set the badge container and content, app name, timestamp and title colours of the expanded cutout (replaces the notification badge colour)",
+      "Progress bar colour for the music and download progress bars",
+      "New SWE widgets: network (can hide while Wi-Fi is connected), Wi-Fi, sound mode and spacer",
+      "Circular battery widget style, with an optional percentage inside the circle",
+      "SWE widget containers share one shape, and corners next to another widget are rounded automatically",
+      "SWE tap action can open the notification panel",
+      "Simplified Chinese translation",
+      "Ukrainian translation"
+    ],
+    "bugfixes": [
+      "The overlays now follow the language selected in the app",
+      "Wrong back navigation bar colour below Android API 37.2"
+    ]
+  },
+  {
     "version": "0.4.1-beta",
     "description": "Hotspot devices, blurred navbar and timer fixes",
     "features": [
