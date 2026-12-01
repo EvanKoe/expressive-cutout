@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ekoehler.expressivecutout.R
 import com.ekoehler.expressivecutout.overlay.IslandEvent
 import com.ekoehler.expressivecutout.overlay.IslandIcon
+import com.ekoehler.expressivecutout.service.ProgressData
 import com.ekoehler.expressivecutout.ui.AppViewModel
 import com.ekoehler.expressivecutout.ui.components.ColorPickerCard
 import com.ekoehler.expressivecutout.ui.components.PageTitle
@@ -35,7 +36,7 @@ import com.ekoehler.expressivecutout.ui.components.groupedShape
 /**
  * "Content colours" screen (reached from the Appearance screen). Shows a sample expanded cutout and
  * one colour picker per element of it: badge container, badge content, app name, timestamp, title
- * and body text. Every picker offers a default option that keeps the notification's own look.
+ * and body text, plus the progress bar. Every picker offers a default option that keeps the notification's own look.
  */
 @Composable
 internal fun ContentColorScreen(
@@ -57,6 +58,12 @@ internal fun ContentColorScreen(
             appName = previewAppName,
             postTimeMs = System.currentTimeMillis() - PREVIEW_AGE_MS,
             accent = PREVIEW_ACCENT,
+            progressData = ProgressData(
+                max = 100,
+                current = PREVIEW_PROGRESS,
+                isIndeterminate = false,
+                title = previewTitle,
+            ),
         )
     }
     val defaultLabel = stringResource(R.string.content_colors_default)
@@ -151,6 +158,16 @@ internal fun ContentColorScreen(
                 selected = appearance.textColor,
                 onSelect = viewModel::setTextColor,
                 defaultLabel = stringResource(R.string.appearance_text_color_auto),
+                shape = groupedShape(),
+                allowAppIcon = true,
+            )
+
+            // Progress bar colour
+            ColorPickerCard(
+                label = stringResource(R.string.content_colors_progress_bar),
+                selected = appearance.progressBarColor,
+                onSelect = viewModel::setProgressBarColor,
+                defaultLabel = defaultLabel,
                 shape = groupedShape(isLast = true),
                 allowAppIcon = true,
             )
@@ -160,6 +177,9 @@ internal fun ContentColorScreen(
 
 /** How long ago the sample notification was posted, so its header reads "4m ago". */
 private const val PREVIEW_AGE_MS = 4 * 60 * 1000L
+
+/** How far along (out of 100) the sample progress bar is drawn. */
+private const val PREVIEW_PROGRESS = 60
 
 /**
  * The sample badge glyph: a small rounded square turned 45° into a diamond. Drawn as a mask, so the

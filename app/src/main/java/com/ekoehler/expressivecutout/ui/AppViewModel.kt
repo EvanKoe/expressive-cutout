@@ -1209,6 +1209,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         appearancePreferences.setTitleColor(color)
     }
 
+    fun setProgressBarColor(color: CutoutColor?) = viewModelScope.launch {
+        appearancePreferences.setProgressBarColor(color)
+    }
+
     fun setBackgroundNormal(fill: CutoutFill) = viewModelScope.launch {
         appearancePreferences.setBackgroundNormal(fill)
     }

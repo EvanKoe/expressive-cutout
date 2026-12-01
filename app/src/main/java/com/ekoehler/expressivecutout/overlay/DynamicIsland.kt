@@ -1451,6 +1451,7 @@ fun DynamicIsland(
                                         trailingInsetDp = collapsedTrailingInsetDp,
                                         iconPop = iconPop,
                                         hotspot = hotspot,
+                                        progressBarColor = appearance.progressBarColor,
                                     )
                                 }
                             }
@@ -1920,6 +1921,7 @@ fun IslandPreview(
                 topMarginDp = topMarginDp,
                 replyingTo = null,
                 replySent = false,
+                progressData = event.progressData,
                 onAction = {},
                 onStartReply = {},
                 onCancelReply = {},
@@ -1931,7 +1933,7 @@ fun IslandPreview(
                 },
             )
         } else {
-            CollapsedContent(event, heightDp)
+            CollapsedContent(event, heightDp, progressBarColor = appearance.progressBarColor)
         }
     }
 }
@@ -2298,6 +2300,7 @@ internal fun EventBadge(
  *   here because the collapsed content re-enters composition every time the island collapses back
  *   from expanded, which would otherwise re-fire the pop on a collapse. Null (the settings preview)
  *   leaves the badge at rest.
+ * @param progressBarColor the user's chosen colour for the progress ring; null keeps the theme's.
  */
 @Composable
 private fun CollapsedContent(
@@ -2307,6 +2310,7 @@ private fun CollapsedContent(
     trailingInsetDp: Int = 0,
     iconPop: Animatable<Float, AnimationVector1D>? = null,
     hotspot: HotspotState = HotspotState(),
+    progressBarColor: CutoutColor? = null,
 ) {
     // The music tile's single transport button, opposite its cover. Never on the stuck-to-camera
     // pill (barely wider than the badge) nor beside the tiny player, which has no room for it.
@@ -2365,6 +2369,7 @@ private fun CollapsedContent(
                 heightDp = heightDp,
                 trailingInsetDp = trailingInsetDp,
                 modifier = Modifier.align(Alignment.CenterEnd),
+                customColor = progressBarColor?.resolve(event.primaryColor(), event.primaryColor()),
             )
         }
         rightButton?.let { action ->
@@ -2526,10 +2531,34 @@ private const val TINY_INSET_FRACTION = 0.18f
 /** The glyph the tiny cutout carries for a call, standing in for the event's contact avatar. */
 private val TINY_CALL_GLYPH = IslandIcon.Vector(Icons.Rounded.PhoneInTalk)
 
+/** Opacity of the collapsed ring's track once the download completes, faded behind the fill disc. */
+private const val PROGRESS_TRACK_ALPHA = 0.2f
+
+/** How far a custom progress colour is blended toward white to derive its track. */
+private const val CUSTOM_TRACK_LIGHTEN = 0.5f
+
+/** Opacity of the track derived from a custom progress colour. */
+private const val CUSTOM_TRACK_ALPHA = 0.7f
+
+/**
+ * The bar colour and track colour for a progress indicator, as a pair. A null [custom] keeps the
+ * theme's primary and primaryContainer; otherwise the track is [custom] lightened by
+ * [CUSTOM_TRACK_LIGHTEN] at [CUSTOM_TRACK_ALPHA].
+ */
+@Composable
+private fun progressColors(custom: Color?): Pair<Color, Color> =
+    if (custom != null) {
+        custom to lerp(custom, Color.White, CUSTOM_TRACK_LIGHTEN).copy(alpha = CUSTOM_TRACK_ALPHA)
+    } else {
+        MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.primaryContainer
+    }
+
 /**
  * A circular progress indicator on the trailing edge of the collapsed island. Sweeps from 0% to
  * 100% while in progress, and upon completion seamlessly fills in, bounces in a checkmark, and
  * emits an expanding radiating pulse wave.
+ *
+ * @param customColor the user's progress colour, already resolved; null keeps the theme colours.
  */
 @Composable
 private fun CollapsedProgressIndicator(
@@ -2537,12 +2566,17 @@ private fun CollapsedProgressIndicator(
     heightDp: Int,
     trailingInsetDp: Int,
     modifier: Modifier = Modifier,
+    customColor: Color? = null,
 ) {
     val indicatorSize = (heightDp * 0.5f).dp
     val strokeWidth = (heightDp * 0.06f).dp
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val primaryContainer = MaterialTheme.colorScheme.primaryContainer
-    val onPrimaryColor = MaterialTheme.colorScheme.onPrimary
+    val (primaryColor, primaryContainer) = progressColors(customColor)
+    // Black or white by luminance so the tick stays readable on any custom fill
+    val onPrimaryColor = when {
+        customColor == null -> MaterialTheme.colorScheme.onPrimary
+        customColor.luminance() > 0.5f -> Color.Black
+        else -> Color.White
+    }
 
     val indicatorModifier = modifier
         .padding(end = (heightDp * COLLAPSED_TRAILING_INSET_FRACTION).dp + trailingInsetDp.dp)
@@ -2629,7 +2663,7 @@ private fun CollapsedProgressIndicator(
             progress = { animatedFraction },
             modifier = Modifier.size(indicatorSize),
             color = primaryColor,
-            trackColor = if (isComplete) primaryColor.copy(alpha = 0.2f) else primaryContainer,
+            trackColor = if (isComplete) primaryColor.copy(alpha = PROGRESS_TRACK_ALPHA) else primaryContainer,
             strokeWidth = strokeWidth,
             strokeCap = ProgressIndicatorDefaults.LinearStrokeCap,
         )
@@ -3289,6 +3323,8 @@ private fun ExpandedContent(
                         }
                     }
 
+                    val (progressBarColor, progressTrackColor) =
+                        progressColors(appearance.progressBarColor?.resolve(eventColor, eventColor))
                     var lastProgressData by remember { mutableStateOf(progressData) }
                     if (progressData != null) lastProgressData = progressData
                     AnimatedVisibility(visible = progressData != null && !progressData.isComplete) {
@@ -3305,8 +3341,8 @@ private fun ExpandedContent(
                             if (p.isIndeterminate) {
                                 LinearProgressIndicator(
                                     modifier = barModifier,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    trackColor = MaterialTheme.colorScheme.primaryContainer,
+                                    color = progressBarColor,
+                                    trackColor = progressTrackColor,
                                     strokeCap = ProgressIndicatorDefaults.LinearStrokeCap,
                                 )
                             } else {
@@ -3319,8 +3355,8 @@ private fun ExpandedContent(
                                 LinearProgressIndicator(
                                     progress = { animatedFraction },
                                     modifier = barModifier,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    trackColor = MaterialTheme.colorScheme.primaryContainer,
+                                    color = progressBarColor,
+                                    trackColor = progressTrackColor,
                                     strokeCap = ProgressIndicatorDefaults.LinearStrokeCap,
                                 )
                             }
