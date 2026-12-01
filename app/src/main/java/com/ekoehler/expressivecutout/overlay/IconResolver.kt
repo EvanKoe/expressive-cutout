@@ -267,6 +267,7 @@ class IconResolver(private val context: Context) {
                 albumArtStrokeColor = settings.albumArtStrokeColor,
                 showControls = settings.showControls,
                 showProgress = settings.showProgress,
+                progressColor = settings.progressColor,
                 skipStyle = settings.skipButton,
                 previousExpand = settings.previousExpand,
                 previousText = settings.previousText,

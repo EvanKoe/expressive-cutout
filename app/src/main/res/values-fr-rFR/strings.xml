@@ -307,6 +307,7 @@
     <string name="content_colors_app_name">Couleur du nom de l’application</string>
     <string name="content_colors_timestamp">Couleur de l’horodatage</string>
     <string name="content_colors_title_text">Couleur du titre</string>
+    <string name="content_colors_progress_bar">Couleur de la barre de progression</string>
     <string name="content_colors_default">Par défaut (couleur de la notification)</string>
     <string name="content_colors_preview_app_name">Nom de l’application</string>
     <string name="content_colors_preview_title">Titre de la notification</string>
@@ -752,6 +753,7 @@
     <string name="music_right_button_desc">Afficher un bouton de lecture à droite de l’encoche normale</string>
     <string name="music_progress_title">Afficher la progression</string>
     <string name="music_progress_description">Afficher une barre de progression sous les commandes</string>
+    <string name="music_progress_color_default">Par défaut (couleur du thème)</string>
     <string name="behaviour_dismissNotifs_title">Garder les notifications hors du volet</string>
     <string name="behaviour_dismissNotifs_desc">Masque les nouvelles notifications du volet tant que l’île les affiche. Ignorez-en une et elle rejoint le volet quand l’île disparaît : rien n’est perdu</string>
     <string name="behaviour_displayWhileDnd_title">Afficher en mode Ne pas déranger</string>

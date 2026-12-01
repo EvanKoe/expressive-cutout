@@ -307,6 +307,7 @@
     <string name="content_colors_app_name">Application name colour</string>
     <string name="content_colors_timestamp">Timestamp colour</string>
     <string name="content_colors_title_text">Title colour</string>
+    <string name="content_colors_progress_bar">Progress bar colour</string>
     <string name="content_colors_default">Default (notification\'s own colour)</string>
     <string name="content_colors_preview_app_name">Application name</string>
     <string name="content_colors_preview_title">Notification title</string>
@@ -775,6 +776,7 @@
     <string name="music_right_button_desc">Show one playback button on the right of the normal cutout</string>
     <string name="music_progress_title">Show progress</string>
     <string name="music_progress_description">Display a playback progress bar under the controls</string>
+    <string name="music_progress_color_default">Default (theme colour)</string>
     <string name="behaviour_dismissNotifs_title">Keep notifications out of shade</string>
     <string name="behaviour_dismissNotifs_desc">Hide new notifications from the shade while the island shows them. Ignore one and it moves to the shade when the island fades, so nothing is lost</string>
     <string name="behaviour_displayWhileDnd_title">Display while Do not disturb</string>
