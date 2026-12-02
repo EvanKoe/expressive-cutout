@@ -85,12 +85,14 @@ import com.ekoehler.expressivecutout.core.IslandPreviewBus
 import com.ekoehler.expressivecutout.data.AppearanceSettings
 import com.ekoehler.expressivecutout.data.CutoutColor
 import com.ekoehler.expressivecutout.data.DynamicRole
+import com.ekoehler.expressivecutout.data.IslandStyle
 import com.ekoehler.expressivecutout.overlay.IslandEvent
 import com.ekoehler.expressivecutout.overlay.IslandIcon
 import com.ekoehler.expressivecutout.overlay.resolve
 import com.ekoehler.expressivecutout.ui.AppViewModel
 import com.ekoehler.expressivecutout.ui.components.ColorPickerCard
 import com.ekoehler.expressivecutout.ui.components.DEFAULT_PRESET_COLORS
+import com.ekoehler.expressivecutout.ui.components.IslandStylePicker
 import com.ekoehler.expressivecutout.ui.components.MaterialCard
 import com.ekoehler.expressivecutout.ui.components.NavigationCard
 import com.ekoehler.expressivecutout.ui.components.PageTitle
@@ -125,6 +127,41 @@ internal fun AppearanceScreen(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         PageTitle(text = stringResource(R.string.appearance_section_title))
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Island appearance preset picker (Standard vs. Original Samsung Now Bar)
+        val isSamsungSelected = appearance.islandStyle == IslandStyle.SAMSUNG_NOW_BAR
+        MaterialCard(shape = groupedShape(isFirst = true, isLast = !isSamsungSelected)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = stringResource(R.string.appearance_island_style_title),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    text = stringResource(R.string.appearance_island_style_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                IslandStylePicker(
+                    selected = appearance.islandStyle,
+                    onSelect = { style ->
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        viewModel.setIslandStyle(style)
+                    },
+                )
+            }
+        }
+
+        AnimatedVisibility(visible = isSamsungSelected) {
+            SettingsToggleCard(
+                shape = groupedShape(isLast = true),
+                title = stringResource(R.string.appearance_samsung_always_arcs_title),
+                description = stringResource(R.string.appearance_samsung_always_arcs_desc),
+                checked = appearance.samsungAlwaysShowSideArcs,
+                onCheckedChange = viewModel::setSamsungAlwaysShowSideArcs,
+            )
+        }
+
         Spacer(modifier = Modifier.height(8.dp))
 
         // Shadow toggle

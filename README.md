@@ -40,7 +40,26 @@ be uploaded: no accounts, no analytics, no tracking.
 
 ## Screenshots
 
-<!-- Screenshots go here. -->
+<table>
+ <tr>
+  <td align="center">
+   <img width="260" alt="Appearance — Original Samsung Now Bar preset" src="docs/screenshots/appearance-samsung-en.png" /><br />
+   <sub><b>Appearance — Original Samsung</b></sub>
+  </td>
+  <td align="center">
+   <img width="260" alt="Behaviour — Two-level mode selector" src="docs/screenshots/behaviour-modes-en.png" /><br />
+   <sub><b>Behaviour — Mode selector</b></sub>
+  </td>
+  <td align="center">
+   <img width="260" alt="Behaviour — Apple Dynamic Island & Amap" src="docs/screenshots/behaviour-apple-en.png" /><br />
+   <sub><b>Apple Dynamic Island &amp; Amap</b></sub>
+  </td>
+  <td align="center">
+   <img width="260" alt="Behaviour — Original settings" src="docs/screenshots/behaviour-legacy-en.png" /><br />
+   <sub><b>Original behaviour settings</b></sub>
+  </td>
+ </tr>
+</table>
 
 ---
 
@@ -107,16 +126,17 @@ DISCLAIMER: This app was made as a project to learn Jetpack Compose. I used AI t
 | **Music tile** | Now-playing title and artist · album art on the collapsed island, optionally spinning while playback runs and stopping when paused · previous / play-pause / next controls on the expanded island |
 | **Phone tile** | Live ongoing call with the caller's name, contact photo and running duration · the dialer's own call actions, such as Hang up · incoming-call view with the caller's number and answer / decline buttons, opening the in-call screen on tap · optional taller two-row incoming layout with full-width buttons |
 | **Timer tile** | Mirrors the running countdown from your clock app, including Android 16+ live-update timers · the clock app's real buttons and labels, such as Add 1 min and Reset · Pause flips to Resume live |
+| **Navigation tile (Amap)** | Live turn-by-turn navigation for Amap (`com.autonavi.minimap`) driving, walking and cycling modes on Samsung One UI (supporting both standard extras and custom `RemoteViews`) · compact right-side distance / turn cue · automatic foreground hide while inside Amap, popping onto the island when switching away · silent in-place updates |
 | **System events** | Charging started and stopped · battery low · Wi-Fi connected and lost · headphones in and out · USB connected and removed · hotspot on and off · device unlocked |
 | **Privacy dots** *(Shizuku)* | Marks the cutout while an app is using the camera (green), the microphone (red) or your location (blue) · each dot switched on its own, with its own colour · dots on the left or right, in a row or stacked in a column |
 | **Status bar** *(Shizuku)* | Hide the system status bar's notification icons, so only the island reports them · hide the battery, Wi-Fi and signal icons · hide the clock · silence system alerts at the source, so sounds, vibration and heads-up pop-ups are muted and only the island alerts you · a separate rule for the lock screen |
 | **Per-app control** | Turn an app off and nothing it posts reaches the cutout, neither notifications nor media · keep an app on the normal island and never the expanded one · searchable app list |
 | **Per-event customisation** | Pick any icon from the full Material icon library, with a search filter · animated icons with an optional loop · per-event colour override · per-event on-screen duration (or keep it up for as long as its state lasts) · one Material You colour for every event at once |
 | **Size & position** | Independent width and height for the normal and expanded island · corner radius set for all corners, top / bottom, or each corner on its own · vertical and horizontal position · live preview with a light / dark background toggle · reset to default |
-| **Appearance** | Solid or gradient background, separately for the normal and expanded island, with direction and opacity · soft shadow · outline stroke with its own width and colour · Material You, preset or custom hex colours everywhere · light, dark or system app theme |
+| **Appearance** | Choose between the customisable default island and an **Original Samsung Now Bar** preset (squircle-ended pure-black pill, One UI Squircle icons with full-bleed app icon cropping, and dynamic concentric side arcs for stacked activities, plus an optional always-show toggle) · solid or gradient background, soft shadow, outline stroke and Material You colours |
 | **Action buttons** | Four button styles (Expressive tonal, Expressive filled, Material You, Outlined) · four reply-field styles, including a segmented bar · button colour and height · cancel button on the left or beside send · tile-specific button colours for the phone and timer tiles |
 | **Animations** | Expressive spring or ease-in-out style · slow / default / fast speed · big / normal / small bounce · animation duration scaled from 0 to 1000 ms · tuned against a live example |
-| **Behaviour & gestures** | Auto-collapse after a delay, or stay expanded until tapped · disappear entirely when it shrinks · swipe up to shrink · swipe left or right to dismiss, set separately for the normal and expanded cutout · hide on lockscreen, tearing the overlay down completely so it uses no resources |
+| **Behaviour & gestures** | Two-level mutually exclusive mode selector: **Original settings** (all original switches & gestures intact) or **Apple Dynamic Island** (priority Live Activity scheduling, monotonic revision & tombstone guards, 500 ms switch debounce, expanded-card protection, independent transient alert channel with burst cooldown, tap to open app and long-press to expand without stopping background tasks) · hide on lockscreen |
 | **Privacy** | No internet permission at all, so nothing can leave the device · no analytics or tracking · screen content is read for features only, never stored and never sent · every permission explained in-app, and the whole manifest is documented on the Permission details screen |
 | **Testing** | Send yourself a test notification with reply and action buttons · trigger a test ongoing call and a test incoming call · preview any system event on the island from its detail screen |
 

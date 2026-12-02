@@ -227,6 +227,8 @@ fun MainScreen(viewModel: AppViewModel = viewModel()) {
                             },
                             onOpenApps = { settingsRoute = SettingsRoute.Apps },
                             onOpenBehaviour = { settingsRoute = SettingsRoute.Behaviour },
+                            onOpenBehaviourLegacy = { settingsRoute = SettingsRoute.BehaviourLegacy },
+                            onOpenBehaviourApple = { settingsRoute = SettingsRoute.BehaviourApple },
                             onOpenGestures = { settingsRoute = SettingsRoute.Gestures },
                             onOpenShowsWhenEmpty = { settingsRoute = SettingsRoute.ShowsWhenEmpty },
                             onOpenAnimation = { settingsRoute = SettingsRoute.Animation },
@@ -333,6 +335,8 @@ fun MainScreen(viewModel: AppViewModel = viewModel()) {
 
                             SettingsRoute.Apps -> stringResource(R.string.apps_title)
                             SettingsRoute.Behaviour -> stringResource(R.string.behaviour_title)
+                            SettingsRoute.BehaviourLegacy -> stringResource(R.string.behaviour_mode_legacy_title)
+                            SettingsRoute.BehaviourApple -> stringResource(R.string.behaviour_mode_apple_title)
                             SettingsRoute.Gestures -> stringResource(R.string.gestures_title)
                             SettingsRoute.ShowsWhenEmpty -> stringResource(R.string.behaviour_empty_pill)
                             SettingsRoute.Animation -> stringResource(R.string.animation_title)
