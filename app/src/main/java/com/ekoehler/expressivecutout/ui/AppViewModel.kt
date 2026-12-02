@@ -1239,6 +1239,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         appearancePreferences.setTitleColor(color)
     }
 
+    fun setProgressBarColor(color: CutoutColor?) = viewModelScope.launch {
+        appearancePreferences.setProgressBarColor(color)
+    }
+
     fun setBackgroundNormal(fill: CutoutFill) = viewModelScope.launch {
         appearancePreferences.setBackgroundNormal(fill)
     }
@@ -1285,6 +1289,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setMusicShowProgress(enabled: Boolean) = viewModelScope.launch {
         musicTilePreferences.setShowProgress(enabled)
+    }
+
+    fun setMusicProgressColor(color: CutoutColor?) = viewModelScope.launch {
+        musicTilePreferences.setProgressColor(color)
     }
 
     fun setMusicMiniPlayer(enabled: Boolean) = viewModelScope.launch {

@@ -743,6 +743,7 @@
   <string name="music_right_button_desc">在常规灵动岛右侧显示一个播放控制按钮</string>
   <string name="music_progress_title">显示进度</string>
   <string name="music_progress_description">在控制按钮下方显示播放进度条</string>
+  <string name="music_progress_color_default">默认（主题颜色）</string>
   <string name="behaviour_dismissNotifs_title">暂不在通知栏显示</string>
   <string name="behaviour_dismissNotifs_desc">灵动岛显示新通知时，先将其从通知栏隐藏。如果你未处理，灵动岛消失后通知会移回通知栏，不会丢失</string>
   <string name="behaviour_displayWhileDnd_title">勿扰模式下显示</string>
@@ -777,6 +778,7 @@
   <string name="content_colors_app_name">应用名称颜色</string>
   <string name="content_colors_timestamp">时间戳颜色</string>
   <string name="content_colors_title_text">标题颜色</string>
+  <string name="content_colors_progress_bar">进度条颜色</string>
   <string name="content_colors_default">默认（通知自身颜色）</string>
   <string name="content_colors_preview_app_name">应用名称</string>
   <string name="content_colors_preview_title">通知标题</string>

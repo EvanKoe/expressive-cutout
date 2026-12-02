@@ -28,7 +28,7 @@
   <string name="permission_doc_audio_mute">在展开的电话卡片中，将通话麦克风静音或取消静音</string>
   <string name="permission_doc_audio_speaker">开启或关闭通话扬声器</string>
   <string name="permission_doc_phone_title">电话状态</string>
-  <string name="permission_doc_phone_summary">可选，仅在“权限”页面请求。只报告通话正在响铃、已接通或已结束，不提供电话号码、来电者身份或通话记录。灵动岛显示的来电者信息仍来自拨号应用自身的通知。即使不授予此权限，电话卡片仍会在通话结束后关闭，但需要根据通知栏的变化来判断，可能延迟几秒。</string>
+  <string name="permission_doc_phone_summary">可选，仅在“权限”页面请求。只报告通话正在响铃、已接通或已结束，以及网络小组件显示的移动网络类型（5G、4G 等），不提供电话号码、来电者身份或通话记录。灵动岛显示的来电者信息仍来自拨号应用自身的通知。即使不授予此权限，电话卡片仍会在通话结束后关闭，但需要根据通知栏的变化来判断，可能延迟几秒。</string>
   <string name="permission_doc_phone_end">通话结束时立即关闭电话卡片，无需等待检测到拨号应用的通知消失</string>
   <string name="permission_doc_shizuku_title">Shizuku 使用权限</string>
   <string name="permission_doc_shizuku_summary">可选，仅用于 Android 保留给 shell 用户的三项功能。Shizuku 是需要你自行安装并启动的独立应用，它持有 shell 权限，并在其界面中逐一授权给你允许的应用。不使用它时，只是相关功能不可用，其他功能均正常。本应用仅在你开启相关功能时才与 Shizuku 通信。</string>

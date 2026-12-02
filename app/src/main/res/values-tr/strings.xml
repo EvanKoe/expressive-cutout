@@ -273,6 +273,7 @@
     <string name="content_colors_app_name">Uygulama adı rengi</string>
     <string name="content_colors_timestamp">Zaman damgası rengi</string>
     <string name="content_colors_title_text">Başlık rengi</string>
+    <string name="content_colors_progress_bar">İlerleme çubuğu rengi</string>
     <string name="content_colors_default">Varsayılan (bildirimin kendi rengi)</string>
     <string name="content_colors_preview_app_name">Uygulama adı</string>
     <string name="content_colors_preview_title">Bildirim başlığı</string>
@@ -561,9 +562,15 @@
     <string name="empty_info_battery_pct_sign" formatted="false">% simgesini göster</string>
     <string name="empty_info_battery_pct_sign_desc" formatted="false">Pil seviyesinin ardından % gösterir</string>
     <string name="empty_info_battery_pct_color">Yüzde rengi</string>
+    <string name="empty_info_battery_look">Stil</string>
+    <string name="empty_info_battery_look_pill">Hap</string>
+    <string name="empty_info_battery_look_circle">Daire</string>
+    <string name="empty_info_battery_pct_show">Yüzdeyi göster</string>
+    <string name="empty_info_battery_pct_show_desc">Pil seviyesini dairenin içinde gösterir</string>
     <string name="shows_when_empty_click_none">Hiçbiri</string>
     <string name="shows_when_empty_click_open_app">Uygulamayı aç</string>
     <string name="shows_when_empty_click_open_center">Kısayollar</string>
+    <string name="shows_when_empty_click_open_notifications">Bildirim panelini aç</string>
     <string name="shows_when_empty_choose_app">Uygulama seç</string>
     <string name="shows_when_empty_no_app">Uygulama seçilmedi</string>
     <string name="center_shortcuts_title">Kısayollar</string>
@@ -695,6 +702,7 @@
     <string name="bgColor_oled_desc">OLED ekranlarda daha az tüketim için saf siyah kullan</string>
     <string name="music_progress_title">İlerlemeyi göster</string>
     <string name="music_progress_description">Kontrollerin altında bir oynatma ilerleme çubuğu göster</string>
+    <string name="music_progress_color_default">Varsayılan (tema rengi)</string>
     <string name="behaviour_dismissNotifs_title">Bildirimleri çekmecenin dışında tut</string>
     <string name="behaviour_dismissNotifs_desc">Ada yeni bildirimleri gösterirken onları bildirim çekmecesinden gizler. Birini görmezden gelirseniz ada kaybolduğunda çekmeceye geçer, böylece hiçbir şey kaybolmaz</string>
     <string name="behaviour_displayWhileDnd_title">Rahatsız Etmeyin modundayken göster</string>
@@ -711,4 +719,17 @@
     <string name="hotspot_turn_off_color">Kapat düğmesi rengi</string>
     <string name="hotspot_turn_off">Kapat</string>
     <string name="hotspot_turn_off_failed">Hotspot kapatılamadı</string>
+    <string name="widgets_spacer_title">Boşluk</string>
+    <string name="widgets_spacer_flex_title">Esnek</string>
+    <string name="widgets_spacer_flex_desc">Kendi tarafında kalan tüm alanı azami genişliğe kadar doldurur</string>
+    <string name="widgets_soundMode_title">Ses modu</string>
+    <string name="widgets_soundMode_icon_color">Simge rengi</string>
+    <string name="widgets_soundMode_background_color">Arka plan rengi</string>
+    <string name="widgets_wifi_title">Wi-Fi</string>
+    <string name="widgets_network_title">Mobil ağ</string>
+    <string name="widgets_network_hide_on_wifi">Wi-Fi bağlıyken gizle</string>
+    <string name="widgets_network_hide_on_wifi_desc">Mobil ağı yalnızca telefon Wi-Fi\'ye bağlı değilken göster.</string>
+    <string name="widgets_network_label_side">Metin konumu</string>
+    <string name="widgets_network_text">Ağ metni</string>
+    <string name="widgets_background_corner_auto">Bu widget arka planı olan başka bir widget\'ın yanında olduğu için köşeleri otomatik ayarlanır.</string>
 </resources>

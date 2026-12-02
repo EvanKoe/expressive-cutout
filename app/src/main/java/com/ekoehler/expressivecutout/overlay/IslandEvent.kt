@@ -230,6 +230,8 @@ data class MediaTileOptions(
     val showControls: Boolean,
     /** Show the playback progress bar under the controls. */
     val showProgress: Boolean = false,
+    /** Colour of that progress bar; null falls back to the theme's primary colour. */
+    val progressColor: CutoutColor? = null,
     /** Look of the previous / next (skip) buttons. */
     val skipStyle: MusicButtonStyle = MusicButtonStyle.DEFAULT,
     /** Let the previous button take the controls row's leftover width. */

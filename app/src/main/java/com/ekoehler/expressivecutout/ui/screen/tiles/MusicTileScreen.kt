@@ -275,12 +275,23 @@ internal fun MusicTileScreen(
 
         // Show progressbar
         SettingsToggleCard(
-            shape = groupedShape(isLast = true),
+            shape = groupedShape(isLast = !settings.showProgress),
             title = stringResource(R.string.music_progress_title),
             description = stringResource(R.string.music_progress_description),
             checked = settings.showProgress,
             onCheckedChange = viewModel::setMusicShowProgress,
         )
+
+        // Progress bar color
+        AnimatedVisibility(visible = settings.showProgress) {
+            ColorPickerCard(
+                label = stringResource(R.string.content_colors_progress_bar),
+                selected = settings.progressColor,
+                onSelect = viewModel::setMusicProgressColor,
+                defaultLabel = stringResource(R.string.music_progress_color_default),
+                shape = groupedShape(isLast = true),
+            )
+        }
 
         // Everything below styles the playback buttons; only meaningful when they're shown.
         if (settings.showControls) {
