@@ -76,6 +76,7 @@ fun IslandStylePicker(
     }
 }
 
+/** Single selectable visual card previewing one [IslandStyle] preset. */
 @Composable
 private fun StyleOption(
     style: IslandStyle,
@@ -97,12 +98,12 @@ private fun StyleOption(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        // Style preview canvas
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2.35f),
         ) {
-            // Miniature dark status bar backdrop so both pill silhouette and hairline strokes read clearly.
             val bgCorner = size.height * 0.28f
             drawRoundRect(
                 color = statusBarBg,
@@ -115,6 +116,7 @@ private fun StyleOption(
                 drawSamsungNowBarPreview()
             }
         }
+        // Preset label
         Text(
             text = label,
             style = MaterialTheme.typography.titleSmall,
@@ -125,6 +127,7 @@ private fun StyleOption(
     }
 }
 
+/** Draws the miniature preview of the default circular-badge cutout pill. */
 private fun DrawScope.drawStandardPreview(accent: Color) {
     val pillH = size.height * 0.44f
     val pillW = size.width * 0.62f
@@ -138,13 +141,11 @@ private fun DrawScope.drawStandardPreview(accent: Color) {
         size = Size(pillW, pillH),
         cornerRadius = CornerRadius(radius, radius),
     )
-    // Circular badge (standard look)
     val badgeD = pillH * 0.72f
     val badgeCenter = Offset(left + pillH * 0.16f + badgeD / 2f, top + pillH / 2f)
     drawCircle(color = accent.copy(alpha = 0.24f), radius = badgeD / 2f, center = badgeCenter)
     drawCircle(color = accent, radius = badgeD * 0.24f, center = badgeCenter)
 
-    // Simple trailing pill bar
     val barW = pillW * 0.20f
     val barH = pillH * 0.22f
     drawRoundRect(
@@ -155,6 +156,7 @@ private fun DrawScope.drawStandardPreview(accent: Color) {
     )
 }
 
+/** Draws the miniature preview of the Samsung Now Bar squircle pill with concentric side arcs. */
 private fun DrawScope.drawSamsungNowBarPreview() {
     val pillH = size.height * 0.48f
     val pillW = size.width * 0.62f
@@ -162,7 +164,6 @@ private fun DrawScope.drawSamsungNowBarPreview() {
     val top = (size.height - pillH) / 2f
     val centerY = top + pillH / 2f
 
-    // Parallel squircle stacked-card side arcs (left & right) matching the video reference
     val gap = pillH * 0.08f
     val thickness = pillH * 0.105f
     val arcStroke = (pillH * 0.042f).coerceAtLeast(1f)
@@ -193,13 +194,11 @@ private fun DrawScope.drawSamsungNowBarPreview() {
         strokeColor = SAMSUNG_ARC_STROKE_COLOR,
     )
 
-    // Pure black squircle-ended main capsule + crisp translucent hairline stroke
     val pillStroke = (pillH * 0.052f).coerceAtLeast(1.2f)
     val pillPath = samsungNowBarPillPath(left = left, top = top, width = pillW, height = pillH)
     drawPath(path = pillPath, color = SAMSUNG_PILL_BACKGROUND)
     drawPath(path = pillPath, color = SAMSUNG_PILL_STROKE_COLOR, style = Stroke(width = pillStroke))
 
-    // Fitted 85.5% One UI Squircle icon badge with uniform 7.25% black padding
     val badgeSize = pillH * SAMSUNG_BADGE_SIZE_FRACTION
     val badgeLeft = left + pillH * SAMSUNG_BADGE_INSET_FRACTION
     val badgeTop = top + (pillH - badgeSize) / 2f
@@ -207,7 +206,6 @@ private fun DrawScope.drawSamsungNowBarPreview() {
         path = oneUiSquirclePath(badgeLeft, badgeTop, badgeSize, badgeSize),
         color = SAMSUNG_TIMER_BADGE_COLOR,
     )
-    // Miniature white hourglass glyph inside the squircle
     val gx = badgeLeft + badgeSize / 2f
     val gy = badgeTop + badgeSize / 2f
     val gw = badgeSize * 0.21f
@@ -231,7 +229,6 @@ private fun DrawScope.drawSamsungNowBarPreview() {
         ),
     )
 
-    // Clean white trailing label indicator
     val barW = pillW * 0.22f
     val barH = pillH * 0.20f
     drawRoundRect(

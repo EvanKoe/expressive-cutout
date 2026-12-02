@@ -14,6 +14,7 @@ enum class IslandStyle {
     SAMSUNG_NOW_BAR;
 
     companion object {
+        /** Parses a persisted [IslandStyle] enum name, returning null if missing or unrecognised. */
         fun deserialize(raw: String?): IslandStyle? =
             raw?.let { name -> entries.firstOrNull { it.name == name } }
     }

@@ -30,6 +30,7 @@ internal data class SamsungStackState(
     val entries: List<SamsungStackEntry> = emptyList(),
     val activeIndex: Int = -1,
 ) {
+    /** Entry currently focused in the carousel, or null when the stack is empty. */
     val activeEntry: SamsungStackEntry?
         get() = entries.getOrNull(activeIndex)
 
@@ -113,6 +114,7 @@ internal fun samsungSlotKey(
     else -> "event:${event.id}"
 }
 
+/** Canonical carousel slot keys for persistent live tiles and system status entries. */
 internal const val SLOT_CALL = "tile:call"
 internal const val SLOT_NAVIGATION = "tile:navigation"
 internal const val SLOT_TIMER = "tile:timer"

@@ -132,7 +132,7 @@ internal fun BehaviourScreen(
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
         )
 
-        // Option 1: Legacy original settings (mutually exclusive with Apple mode)
+        // Legacy behaviour option
         BehaviourModeCard(
             icon = Icons.Rounded.Tune,
             title = stringResource(R.string.behaviour_mode_legacy_title),
@@ -149,7 +149,7 @@ internal fun BehaviourScreen(
             },
         )
 
-        // Option 2: Apple Dynamic Island behaviour (mutually exclusive with Legacy mode)
+        // Apple Dynamic Island option
         BehaviourModeCard(
             icon = Icons.Rounded.AutoAwesome,
             title = stringResource(R.string.behaviour_mode_apple_title),
@@ -168,7 +168,7 @@ internal fun BehaviourScreen(
 
         Spacer(modifier = Modifier.height(4.dp))
 
-        // Shared Amap Navigation quick toggle so users can see/control Amap right from Level 1 too.
+        // Amap navigation summary card
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(28.dp),
@@ -204,6 +204,7 @@ internal fun BehaviourScreen(
     }
 }
 
+/** Selectable mode card combining a mutually exclusive radio header with a Level-2 navigation row. */
 @Composable
 private fun BehaviourModeCard(
     icon: ImageVector,
@@ -324,7 +325,7 @@ internal fun AppleBehaviourScreen(
     ) {
         PageTitle(text = stringResource(R.string.behaviour_mode_apple_title))
 
-        // Quick enable switch when entering Level-2 while Legacy is active
+        // Mode enable switch
         SettingsToggleCard(
             shape = groupedShape(isFirst = true, isLast = true),
             title = stringResource(R.string.behaviour_apple_enable_title),
@@ -339,7 +340,7 @@ internal fun AppleBehaviourScreen(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        // Spec summary card (priority order + Apple gestures)
+        // Rules summary card
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(28.dp),
@@ -388,7 +389,7 @@ internal fun AppleBehaviourScreen(
             )
         }
 
-        // Long-press expand threshold (default 400ms per DYNAMIC_ISLAND_SPEC Section 7)
+        // Long-press delay slider
         BehaviourSliderRow(
             shape = groupedShape(isFirst = false, isLast = false),
             label = stringResource(R.string.behaviour_apple_long_press_label),
@@ -401,7 +402,7 @@ internal fun AppleBehaviourScreen(
             onCommit = { viewModel.setAppleLongPressMs(longPressMs.roundToInt()) },
         )
 
-        // Primary island debounce (default 500ms per DYNAMIC_ISLAND_SPEC Section 6)
+        // Primary switch debounce slider
         BehaviourSliderRow(
             shape = groupedShape(isFirst = false, isLast = false),
             label = stringResource(R.string.behaviour_apple_debounce_label),
@@ -414,7 +415,7 @@ internal fun AppleBehaviourScreen(
             onCommit = { viewModel.setApplePrimaryDebounceMs(debounceMs.roundToInt()) },
         )
 
-        // Shared system visibility & haptics controls
+        // System visibility toggles
         SettingsToggleCard(
             shape = groupedShape(isFirst = false, isLast = false),
             title = stringResource(R.string.behaviour_hide_lockscreen),
@@ -707,6 +708,7 @@ internal fun LegacyBehaviourScreen(
     }
 }
 
+/** Card wrapper around [AdjustableSlider] used for timing sliders on the Apple behaviour screen. */
 @Composable
 private fun BehaviourSliderRow(
     shape: Shape,

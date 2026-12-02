@@ -15,18 +15,21 @@ enum class NavigationMode {
 }
 
 /**
- * Live turn-by-turn navigation state (optimised for Amap / 高德地图 driving, walking and cycling
- * on Samsung One UI, plus standard Android CATEGORY_NAVIGATION apps).
+ * Live turn-by-turn navigation state for Amap driving, walking, and cycling on Samsung One UI
+ * as well as standard Android `CATEGORY_NAVIGATION` apps.
  *
  * Mirrors [RunningTimerBus] and [OnCallBus]: [CutoutSignal.Navigation] announces when navigation
- * starts, while [ActiveNavigationBus] streams in-place distance/turn refreshes without re-popping
- * the pill or replaying arrival animations.
+ * starts, while [ActiveNavigationBus] streams in-place distance and turn refreshes without
+ * re-popping the pill or replaying arrival animations.
  */
 object ActiveNavigationBus {
 
     private val _state = MutableStateFlow<ActiveNavigation?>(null)
+
+    /** Latest active turn-by-turn navigation snapshot, or null when no route is running. */
     val state: StateFlow<ActiveNavigation?> = _state.asStateFlow()
 
+    /** Publishes the current navigation snapshot or null when navigation ends. */
     fun update(state: ActiveNavigation?) {
         _state.value = state
     }
@@ -36,11 +39,11 @@ object ActiveNavigationBus {
 data class ActiveNavigation(
     val packageName: String,
     val notificationKey: String,
-    /** Primary instruction line (e.g. "前方200米左转" / "进入中山北路"). */
+    /** Primary maneuver instruction line. */
     val title: String,
-    /** Secondary route info (e.g. "剩余6.2公里 · 15分钟 · 预计14:20到达"). */
+    /** Secondary route summary such as remaining distance and ETA. */
     val subtitle: String?,
-    /** Concise trailing cue for the compact pill (e.g. "200米", "1.2公里", "剩15分"). */
+    /** Concise trailing cue for the compact pill (e.g. distance or next turn). */
     val compactCue: String,
     /** Optional turn-arrow bitmap extracted from the notification's largeIcon or RemoteViews. */
     val turnIcon: ImageBitmap? = null,

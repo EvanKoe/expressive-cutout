@@ -154,9 +154,10 @@ sealed interface CutoutSignal {
     ) : CutoutSignal
 
     /**
-     * Turn-by-turn navigation is active (optimised for Amap / 高德地图 driving, walking, cycling).
-     * Live distance/turn updates stream through [ActiveNavigationBus] so the pill updates silently
-     * in place without re-triggering pop animations or notification alerts.
+     * Turn-by-turn navigation is active (e.g. Amap driving, walking, and cycling, or standard
+     * `CATEGORY_NAVIGATION` apps). Live distance and turn updates stream through
+     * [ActiveNavigationBus] so the pill updates silently in place without re-triggering arrival
+     * animations.
      */
     data class Navigation(
         val packageName: String,

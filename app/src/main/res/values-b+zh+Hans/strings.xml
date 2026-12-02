@@ -475,7 +475,7 @@
   <string name="behaviour_apple_enable_desc">启用苹果实时活动调度与手势逻辑，并自动关闭原有行为。</string>
   <string name="behaviour_apple_rules_title">苹果灵动岛运行规则</string>
   <string name="behaviour_apple_rules_priority">优先级：通话 (100) &gt; 高德导航 (90) &gt; 录音 (80) &gt; 计时器 (70) &gt; 播放中音乐 (60) &gt; 进度 (50) &gt; 暂停音乐 (30)。</string>
-  <string name="behaviour_apple_rules_gestures">手势：轻触直接打开对应应用（不中断后台任务）；长按展开完整卡片与按钮；点外部或上滑仅收起卡片。</string>
+  <string name="behaviour_apple_rules_gestures">手势：轻触直接打开对应应用（无跳转动作时展开）；长按或下滑展开完整卡片与按钮；点外部或上滑收起卡片；左右滑动关闭。</string>
   <string name="behaviour_apple_long_press_label">长按展开时长</string>
   <string name="behaviour_apple_debounce_label">主岛切换防抖</string>
   <string name="behaviour_amap_summary_title">已针对三星优化高德地图导航</string>
@@ -786,4 +786,115 @@
   <string name="cd_color_dynamic_on_tertiary">Material You 第三色内容色</string>
   <string name="cd_color_dynamic_on_surface">Material You 表面内容色</string>
   <string name="tooltip_dynamic_on">Material You（内容色）—— 主题为强调色或表面色搭配的前景色，让文字和图标清晰易读。</string>
+  <string-array name="nav_keywords">
+    <item>导航</item>
+    <item>驾车</item>
+    <item>步行</item>
+    <item>骑行</item>
+    <item>左转</item>
+    <item>右转</item>
+    <item>直行</item>
+    <item>掉头</item>
+    <item>环岛</item>
+    <item>出口</item>
+    <item>进入</item>
+    <item>前方</item>
+    <item>剩余</item>
+    <item>预计</item>
+    <item>到达</item>
+    <item>路线</item>
+    <item>车道</item>
+    <item>高架</item>
+    <item>靠左</item>
+    <item>靠右</item>
+    <item>调头</item>
+    <item>目的地</item>
+    <item>米后</item>
+    <item>公里后</item>
+    <item>turn left</item>
+    <item>turn right</item>
+    <item>head </item>
+    <item>continue</item>
+    <item>exit</item>
+    <item>arriving</item>
+    <item>eta</item>
+  </string-array>
+  <string-array name="nav_non_nav_keywords">
+    <item>离线地图</item>
+    <item>下载完成</item>
+    <item>正在下载</item>
+    <item>版本更新</item>
+    <item>安装包</item>
+    <item>优惠券</item>
+    <item>活动</item>
+  </string-array>
+  <string-array name="nav_active_override_keywords">
+    <item>导航中</item>
+    <item>结束导航</item>
+  </string-array>
+  <string-array name="nav_stop_action_keywords">
+    <item>结束</item>
+    <item>退出</item>
+    <item>停止</item>
+  </string-array>
+  <string-array name="nav_turn_short_keywords">
+    <item>左转</item>
+    <item>右转</item>
+    <item>掉头</item>
+    <item>调头</item>
+    <item>直行</item>
+    <item>靠左</item>
+    <item>靠右</item>
+    <item>环岛</item>
+    <item>出口</item>
+    <item>到达</item>
+  </string-array>
+  <string-array name="nav_km_units">
+    <item>公里</item>
+    <item>千米</item>
+    <item>km</item>
+  </string-array>
+  <string-array name="nav_meter_units">
+    <item>米</item>
+    <item>m</item>
+  </string-array>
+  <string-array name="nav_hour_units">
+    <item>小时</item>
+    <item>时</item>
+    <item>h</item>
+  </string-array>
+  <string-array name="nav_minute_units">
+    <item>分钟</item>
+    <item>分</item>
+    <item>min</item>
+  </string-array>
+  <string-array name="nav_time_prefixes">
+    <item>剩余</item>
+    <item>剩</item>
+    <item>约</item>
+  </string-array>
+  <string-array name="nav_title_prefixes_to_strip">
+    <item>高德地图</item>
+    <item>正在导航</item>
+    <item>导航中</item>
+  </string-array>
+  <string-array name="nav_mode_walking_keywords">
+    <item>步行</item>
+  </string-array>
+  <string-array name="nav_mode_cycling_keywords">
+    <item>骑行</item>
+    <item>自行车</item>
+    <item>电动车</item>
+  </string-array>
+  <string-array name="nav_mode_driving_keywords">
+    <item>驾车</item>
+    <item>车道</item>
+    <item>高速</item>
+    <item>高架</item>
+  </string-array>
+  <string name="nav_compact_time_hours">剩%1$s时</string>
+  <string name="nav_compact_time_minutes">剩%1$s分</string>
+  <string name="nav_compact_fallback">导航中</string>
+  <string name="nav_default_title_amap">高德导航中</string>
+  <string name="nav_default_title_generic">正在导航</string>
 </resources>

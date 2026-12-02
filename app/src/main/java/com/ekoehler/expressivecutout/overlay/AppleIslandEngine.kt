@@ -1,7 +1,7 @@
 package com.ekoehler.expressivecutout.overlay
 
 /**
- * Activity categories defined in DYNAMIC_ISLAND_SPEC Section 4 & 6.
+ * Live activity categories ordered by scheduling priority in the Apple Dynamic Island engine.
  */
 enum class AppleActivityKind {
     CALL,
@@ -14,7 +14,7 @@ enum class AppleActivityKind {
     CUSTOM,
 }
 
-/** Lifecycle of a tracked activity, independent from UI presentation. */
+/** Lifecycle of a tracked live activity, kept independent from UI presentation state. */
 enum class AppleActivityLifecycle {
     ACTIVE,
     PAUSED,
@@ -22,7 +22,7 @@ enum class AppleActivityLifecycle {
     EXPIRED,
 }
 
-/** Presentation state derived deterministically from [AppleIslandState]. */
+/** Deterministic UI presentation derived from [AppleIslandState]. */
 enum class AppleIslandPresentation {
     IDLE,
     COMPACT,
@@ -33,8 +33,8 @@ enum class AppleIslandPresentation {
 }
 
 /**
- * Centralised, configurable scheduling and timing parameters (DYNAMIC_ISLAND_SPEC Sections 6, 7 & 14).
- * These are design defaults for our Android implementation, not Apple internal constants.
+ * Configurable scheduling priorities and timing thresholds for [AppleIslandReducer] and
+ * [AppleIslandScheduler].
  */
 data class AppleIslandConfig(
     val callPriority: Int = 100,
@@ -52,6 +52,7 @@ data class AppleIslandConfig(
     val primaryDebounceMs: Long = 500L,
     val longPressExpandMs: Long = 400L,
 ) {
+    /** Returns the scheduling weight for [kind] in the given [lifecycle]. */
     fun priorityOf(kind: AppleActivityKind, lifecycle: AppleActivityLifecycle): Int = when (kind) {
         AppleActivityKind.CALL -> callPriority
         AppleActivityKind.NAVIGATION -> navigationPriority
@@ -66,8 +67,8 @@ data class AppleIslandConfig(
 }
 
 /**
- * Single live activity tracked by [AppleIslandStore].
- * [revision] increases monotonically per [id] so out-of-order stale updates are rejected.
+ * Single live activity tracked in [AppleIslandState]. [revision] increases monotonically per [id]
+ * so out-of-order updates are rejected.
  */
 data class AppleActivityRecord(
     val id: String,
@@ -84,11 +85,15 @@ data class AppleActivityRecord(
     val urgent: Boolean = false,
     val event: IslandEvent,
 ) {
+    /** True while this activity should still participate in island scheduling. */
     val isDisplayable: Boolean
         get() = lifecycle == AppleActivityLifecycle.ACTIVE || lifecycle == AppleActivityLifecycle.PAUSED
 }
 
-/** Short-lived status toast (charging plugged in, Wi-Fi connected, etc.) on the independent transient channel. */
+/**
+ * Short-lived notification or status alert displayed on the independent transient channel.
+ * May be expanded by the user, in which case expiry pauses until collapsed or dismissed.
+ */
 data class AppleTransientAlert(
     val id: String,
     val dedupKey: String,
@@ -99,13 +104,17 @@ data class AppleTransientAlert(
     val event: IslandEvent,
 )
 
-/** Serial reducer inputs (DYNAMIC_ISLAND_SPEC Section 4). */
+/**
+ * Serial inputs processed by [AppleIslandReducer.reduce]: live activity lifecycle updates,
+ * transient alerts, user expand/collapse/dismiss gestures, visibility toggles, and periodic ticks.
+ */
 sealed interface AppleEngineEvent {
     data class Upsert(val activity: AppleActivityRecord, val nowMs: Long) : AppleEngineEvent
     data class End(val id: String, val revision: Long, val nowMs: Long) : AppleEngineEvent
     data class Transient(val alert: AppleTransientAlert, val nowMs: Long) : AppleEngineEvent
     data class Expand(val id: String, val nowMs: Long) : AppleEngineEvent
     data class Collapse(val nowMs: Long) : AppleEngineEvent
+    data class Dismiss(val nowMs: Long, val targetId: String? = null) : AppleEngineEvent
     data class Hide(val nowMs: Long) : AppleEngineEvent
     data class Show(val nowMs: Long) : AppleEngineEvent
     data class Tick(val nowMs: Long) : AppleEngineEvent
@@ -120,26 +129,28 @@ data class AppleIslandViewModel(
     val primary: AppleActivityRecord? = null,
     val secondary: AppleActivityRecord? = null,
     val expanded: AppleActivityRecord? = null,
+    val expandedTransient: AppleTransientAlert? = null,
     val transient: AppleTransientAlert? = null,
 ) {
+    /** Event currently occupying the main island surface, or null when idle or hidden. */
     val activeEvent: IslandEvent?
         get() = when (presentation) {
             AppleIslandPresentation.HIDDEN, AppleIslandPresentation.IDLE -> null
-            AppleIslandPresentation.EXPANDED -> expanded?.event
+            AppleIslandPresentation.EXPANDED -> expanded?.event ?: expandedTransient?.event
             AppleIslandPresentation.TRANSIENT -> transient?.event
             AppleIslandPresentation.COMPACT, AppleIslandPresentation.MINIMAL -> primary?.event
         }
 }
 
 /**
- * Complete immutable state of the Apple Dynamic Island engine.
- * All transitions are pure via [AppleIslandReducer.reduce], making every rule deterministically testable.
+ * Complete immutable state of the Apple Dynamic Island engine. All transitions go through
+ * [AppleIslandReducer.reduce], keeping scheduling and dismissal rules deterministically testable.
  */
 data class AppleIslandState(
     val config: AppleIslandConfig = AppleIslandConfig(),
     val hidden: Boolean = false,
     val activities: Map<String, AppleActivityRecord> = emptyMap(),
-    /** Tombstones (`id -> lastRevision`) prevent late UPSERTs from resurrecting ended tasks (T09). */
+    /** Ended activity IDs mapped to their last revision so late updates never resurrect them. */
     val tombstones: Map<String, Long> = emptyMap(),
     val expandedId: String? = null,
     val activeTransient: AppleTransientAlert? = null,
@@ -150,15 +161,20 @@ data class AppleIslandState(
     val lastPrimaryId: String? = null,
     val lastPrimarySwitchMs: Long = 0L,
 ) {
+    /** Projects this state into an [AppleIslandViewModel] evaluated at [nowMs]. */
     fun toViewModel(nowMs: Long = 0L): AppleIslandViewModel =
         AppleIslandScheduler.deriveViewModel(this, nowMs)
 }
 
 /**
- * Pure priority scheduler and presentation state machine (DYNAMIC_ISLAND_SPEC Sections 5 & 6).
+ * Pure priority scheduler and presentation selector for [AppleIslandState].
  */
 object AppleIslandScheduler {
 
+    /**
+     * Returns displayable, non-expired [activities] sorted by descending priority, then earliest
+     * start time and stable ID tie-breaker.
+     */
     fun sortActivities(
         activities: Collection<AppleActivityRecord>,
         config: AppleIslandConfig,
@@ -174,6 +190,10 @@ object AppleIslandScheduler {
         )
         .toList()
 
+    /**
+     * Derives the active [AppleIslandViewModel] at [nowMs] using precedence
+     * `HIDDEN > EXPANDED > TRANSIENT > MINIMAL/COMPACT > IDLE`.
+     */
     fun deriveViewModel(state: AppleIslandState, nowMs: Long): AppleIslandViewModel {
         if (state.hidden) {
             return AppleIslandViewModel(presentation = AppleIslandPresentation.HIDDEN)
@@ -182,7 +202,20 @@ object AppleIslandScheduler {
         val primary = ordered.firstOrNull()
         val secondary = ordered.getOrNull(1)
 
-        // Priority: HIDDEN > EXPANDED > TRANSIENT > MINIMAL/COMPACT > IDLE
+        val expandedTransient = state.expandedId
+            ?.takeIf { state.activeTransient?.id == it }
+            ?.let { state.activeTransient }
+        if (expandedTransient != null) {
+            return AppleIslandViewModel(
+                presentation = AppleIslandPresentation.EXPANDED,
+                orderedActivities = ordered,
+                primary = primary,
+                secondary = secondary,
+                expandedTransient = expandedTransient,
+                transient = expandedTransient,
+            )
+        }
+
         val expanded = state.expandedId?.let { id -> ordered.firstOrNull { it.id == id } }
         if (expanded != null) {
             return AppleIslandViewModel(
@@ -220,19 +253,25 @@ object AppleIslandScheduler {
 }
 
 /**
- * Serial state reducer implementing all lifecycle, debounce, expanded-protection, and transient
- * burst/cooldown guarantees from DYNAMIC_ISLAND_SPEC.
+ * Pure serial reducer implementing lifecycle guards, transient expansion and preemption, explicit
+ * dismissal, primary-switch debounce, and burst cooldown.
  */
 object AppleIslandReducer {
 
+    /** Caps retained tombstones so long-running sessions do not grow unbounded. */
     private const val MAX_TOMBSTONES = 128
 
+    /** Minimum time a popped transient stays visible even when near the end of a burst cap. */
+    private const val MIN_TRANSIENT_DURATION_MS = 300L
+
+    /** Applies [event] to [state] and returns the next immutable [AppleIslandState]. */
     fun reduce(state: AppleIslandState, event: AppleEngineEvent): AppleIslandState = when (event) {
         is AppleEngineEvent.Upsert -> handleUpsert(state, event.activity, event.nowMs)
         is AppleEngineEvent.End -> handleEnd(state, event.id, event.revision, event.nowMs)
         is AppleEngineEvent.Transient -> handleTransient(state, event.alert, event.nowMs)
         is AppleEngineEvent.Expand -> handleExpand(state, event.id, event.nowMs)
-        is AppleEngineEvent.Collapse -> state.copy(expandedId = null)
+        is AppleEngineEvent.Collapse -> handleCollapse(state, event.nowMs)
+        is AppleEngineEvent.Dismiss -> handleDismiss(state, event.targetId, event.nowMs)
         is AppleEngineEvent.Hide -> state.copy(hidden = true, expandedId = null)
         is AppleEngineEvent.Show -> advanceTransients(pruneExpired(state.copy(hidden = false), event.nowMs), event.nowMs)
         is AppleEngineEvent.Tick -> advanceTransients(pruneExpired(state, event.nowMs), event.nowMs)
@@ -240,22 +279,21 @@ object AppleIslandReducer {
         is AppleEngineEvent.ClearSource -> handleClearSource(state, event.source, event.nowMs)
     }
 
+    /** Inserts or updates [incoming] while preserving start time and enforcing revision/tombstone guards. */
     private fun handleUpsert(
         state: AppleIslandState,
         incoming: AppleActivityRecord,
         nowMs: Long,
     ): AppleIslandState {
-        // Tombstone guard (T09): never resurrect an already ended activity ID.
         if (state.tombstones.containsKey(incoming.id)) return state
         val existing = state.activities[incoming.id]
-        // Reject stale/duplicate revisions.
         if (existing != null && incoming.revision < existing.revision) return state
 
         if (!incoming.isDisplayable) {
             return handleEnd(state, incoming.id, incoming.revision, nowMs)
         }
 
-        // Preserve original startedAt so frequent refreshes never destabilise same-priority ordering (T10).
+        // Preserve original startedAt so frequent progress refreshes never reorder equal-priority tasks.
         val merged = if (existing != null) {
             incoming.copy(startedAt = existing.startedAt)
         } else {
@@ -266,7 +304,6 @@ object AppleIslandReducer {
         val prevOrdered = AppleIslandScheduler.sortActivities(state.activities.values, state.config, nowMs)
         val prevPrimary = prevOrdered.firstOrNull()
 
-        // Urgent higher-priority arrival (e.g. incoming call) may interrupt an expanded card (Section 5).
         val nextExpandedId = if (state.expandedId != null && merged.urgent && merged.id != state.expandedId) {
             val expandedActivity = nextActivities[state.expandedId]
             val incomingPrio = state.config.priorityOf(merged.kind, merged.lifecycle)
@@ -284,6 +321,7 @@ object AppleIslandReducer {
         return pruneExpired(next, nowMs)
     }
 
+    /** Removes [id], records its tombstone, collapses if it was expanded, and advances pending alerts. */
     private fun handleEnd(
         state: AppleIslandState,
         id: String,
@@ -298,7 +336,6 @@ object AppleIslandReducer {
             if (map.size > MAX_TOMBSTONES) map.entries.drop(map.size - MAX_TOMBSTONES).associate { it.key to it.value }
             else map
         }
-        // T07: If the expanded target ends, collapse automatically and recompute base state.
         val nextExpandedId = if (state.expandedId == id) null else state.expandedId
         val next = state.copy(
             activities = nextActivities,
@@ -309,6 +346,10 @@ object AppleIslandReducer {
         return advanceTransients(pruneExpired(next, nowMs), nowMs)
     }
 
+    /**
+     * Enqueues or updates [alert] on the transient channel. If another card is currently expanded,
+     * collapses it so newly arriving notifications are never blocked behind an expanded island.
+     */
     private fun handleTransient(
         state: AppleIslandState,
         alert: AppleTransientAlert,
@@ -317,27 +358,99 @@ object AppleIslandReducer {
         var s = advanceTransients(pruneExpired(state, nowMs), nowMs)
         if (alert.expiresAt != null && alert.expiresAt <= nowMs) return s
 
-        // Deduplicate against currently active transient or queued transients.
         if (s.activeTransient?.dedupKey == alert.dedupKey) {
-            val duration = alert.durationMs.coerceAtLeast(300L)
+            val duration = alert.durationMs.coerceAtLeast(MIN_TRANSIENT_DURATION_MS)
+            val updatedExpandedId = if (s.expandedId == s.activeTransient.id) alert.id else s.expandedId
             return s.copy(
                 activeTransient = alert,
                 activeTransientEndMs = nowMs + duration,
+                expandedId = updatedExpandedId,
             )
         }
+
+        if (s.expandedId != null) {
+            // An expanded card must yield to incoming notifications instead of locking them out.
+            s = s.copy(
+                expandedId = null,
+                activeTransient = null,
+                activeTransientEndMs = 0L,
+                transientBurstStartMs = null,
+                transientCooldownUntilMs = 0L,
+            )
+        }
+
         val dedupQueue = s.transientQueue.filterNot { it.dedupKey == alert.dedupKey }
         val updatedQueue = (dedupQueue + alert).takeLast(s.config.transientMaxQueue)
         s = s.copy(transientQueue = updatedQueue)
         return advanceTransients(s, nowMs)
     }
 
+    /** Expands either the currently visible transient alert or a displayable live activity by [id]. */
     private fun handleExpand(state: AppleIslandState, id: String, nowMs: Long): AppleIslandState {
         if (state.hidden) return state
         val s = pruneExpired(state, nowMs)
+        val activeTransient = s.activeTransient
+        if (activeTransient != null && activeTransient.id == id &&
+            (s.activeTransientEndMs > nowMs || s.expandedId == id)
+        ) {
+            return s.copy(expandedId = id)
+        }
         val target = s.activities[id]?.takeIf { it.isDisplayable } ?: return s
         return s.copy(expandedId = target.id)
     }
 
+    /**
+     * Collapses the currently expanded card. Collapsing a live activity preserves it in the pill;
+     * collapsing an expanded transient clears that transient so queued alerts or music can surface.
+     */
+    private fun handleCollapse(state: AppleIslandState, nowMs: Long): AppleIslandState {
+        val expandedId = state.expandedId ?: return state
+        val collapsed = if (state.activeTransient?.id == expandedId) {
+            state.copy(
+                expandedId = null,
+                activeTransient = null,
+                activeTransientEndMs = 0L,
+            )
+        } else {
+            state.copy(expandedId = null)
+        }
+        return advanceTransients(pruneExpired(collapsed, nowMs), nowMs)
+    }
+
+    /**
+     * Explicitly dismisses whatever is currently shown — whether an expanded card, an active
+     * transient alert, or a compact/minimal live activity.
+     */
+    private fun handleDismiss(
+        state: AppleIslandState,
+        targetId: String?,
+        nowMs: Long,
+    ): AppleIslandState {
+        val s = pruneExpired(state, nowMs)
+        val activeTransient = s.activeTransient
+        val transientExpanded = activeTransient != null && s.expandedId == activeTransient.id
+        val transientVisible = activeTransient != null && s.expandedId == null && s.activeTransientEndMs > nowMs
+        if (transientExpanded || transientVisible) {
+            val cleared = s.copy(
+                expandedId = if (transientExpanded) null else s.expandedId,
+                activeTransient = null,
+                activeTransientEndMs = 0L,
+                transientBurstStartMs = null,
+            )
+            return advanceTransients(cleared, nowMs)
+        }
+
+        val expandedActivityId = s.expandedId?.takeIf { s.activities.containsKey(it) }
+        val resolvedId = expandedActivityId
+            ?: targetId?.takeIf { s.activities.containsKey(it) }
+            ?: AppleIslandScheduler.sortActivities(s.activities.values, s.config, nowMs).firstOrNull()?.id
+            ?: return s
+
+        val nextRevision = (s.activities[resolvedId]?.revision ?: 0L) + 1L
+        return handleEnd(s, resolvedId, nextRevision, nowMs)
+    }
+
+    /** Replaces the live activity map with [snapshot], dropping stale tasks not present in it. */
     private fun handleResync(
         state: AppleIslandState,
         snapshot: List<AppleActivityRecord>,
@@ -346,7 +459,9 @@ object AppleIslandReducer {
         val nextActivities = snapshot
             .filter { it.isDisplayable && (it.expiresAt == null || it.expiresAt > nowMs) }
             .associateBy { it.id }
-        val nextExpanded = state.expandedId?.takeIf { nextActivities.containsKey(it) }
+        val nextExpanded = state.expandedId?.takeIf {
+            nextActivities.containsKey(it) || state.activeTransient?.id == it
+        }
         return advanceTransients(
             state.copy(
                 activities = nextActivities,
@@ -356,13 +471,16 @@ object AppleIslandReducer {
         )
     }
 
+    /** Drops all live activities owned by [source]. */
     private fun handleClearSource(
         state: AppleIslandState,
         source: String,
         nowMs: Long,
     ): AppleIslandState {
         val remaining = state.activities.filterValues { it.source != source }
-        val nextExpanded = state.expandedId?.takeIf { remaining.containsKey(it) }
+        val nextExpanded = state.expandedId?.takeIf {
+            remaining.containsKey(it) || state.activeTransient?.id == it
+        }
         return advanceTransients(
             state.copy(
                 activities = remaining,
@@ -372,11 +490,14 @@ object AppleIslandReducer {
         )
     }
 
+    /** Prunes expired live activities and queued transients while preserving expanded transients. */
     private fun pruneExpired(state: AppleIslandState, nowMs: Long): AppleIslandState {
         val validActivities = state.activities.filterValues {
             it.isDisplayable && (it.expiresAt == null || it.expiresAt > nowMs)
         }
-        val nextExpanded = state.expandedId?.takeIf { validActivities.containsKey(it) }
+        val nextExpanded = state.expandedId?.takeIf {
+            validActivities.containsKey(it) || state.activeTransient?.id == it
+        }
         val validQueue = state.transientQueue.filter { it.expiresAt == null || it.expiresAt > nowMs }
         return if (validActivities.size == state.activities.size &&
             nextExpanded == state.expandedId &&
@@ -392,13 +513,17 @@ object AppleIslandReducer {
         }
     }
 
+    /**
+     * Retires an expired transient alert (unless currently expanded) and pops the next queued
+     * alert when not hidden, expanded, or in burst cooldown.
+     */
     private fun advanceTransients(state: AppleIslandState, nowMs: Long): AppleIslandState {
         var s = state
-        // Expire finished active transient.
-        if (s.activeTransient != null && s.activeTransientEndMs <= nowMs) {
+        val isActiveTransientExpanded = s.activeTransient != null && s.expandedId == s.activeTransient.id
+        if (!isActiveTransientExpanded && s.activeTransient != null && s.activeTransientEndMs <= nowMs) {
             val burstStart = s.transientBurstStartMs ?: nowMs
             val burstElapsed = nowMs - burstStart
-            val hitBurstCap = burstElapsed >= s.config.transientMaxContinuousMs
+            val hitBurstCap = s.transientQueue.isNotEmpty() && burstElapsed >= s.config.transientMaxContinuousMs
             s = s.copy(
                 activeTransient = null,
                 activeTransientEndMs = 0L,
@@ -407,7 +532,6 @@ object AppleIslandReducer {
             )
         }
 
-        // Do not start a new transient while hidden, expanded, already displaying one, or in burst cooldown.
         if (s.hidden || s.expandedId != null || s.activeTransient != null || s.transientQueue.isEmpty()) {
             return s
         }
@@ -415,14 +539,17 @@ object AppleIslandReducer {
             return s
         }
 
-        // Pop highest-priority queued transient (FIFO within same priority).
         val nextAlert = s.transientQueue.maxByOrNull { it.priority } ?: return s
         val remaining = s.transientQueue.filterNot { it === nextAlert }
         val duration = if (nextAlert.durationMs > 0L) nextAlert.durationMs else s.config.transientDurationMs
         val burstStart = s.transientBurstStartMs ?: nowMs
-        // Respect remaining burst allowance so a burst never exceeds transientMaxContinuousMs.
-        val maxEnd = burstStart + s.config.transientMaxContinuousMs
-        val endMs = minOf(nowMs + duration, maxEnd).coerceAtLeast(nowMs + 300L)
+        // First alert in an idle channel keeps its full configured duration; subsequent queued alerts respect the burst cap.
+        val endMs = if (s.transientBurstStartMs == null) {
+            nowMs + duration.coerceAtLeast(MIN_TRANSIENT_DURATION_MS)
+        } else {
+            val maxEnd = burstStart + s.config.transientMaxContinuousMs
+            minOf(nowMs + duration, maxEnd).coerceAtLeast(nowMs + MIN_TRANSIENT_DURATION_MS)
+        }
 
         return s.copy(
             activeTransient = nextAlert,
@@ -432,6 +559,7 @@ object AppleIslandReducer {
         )
     }
 
+    /** Updates primary-activity debounce timestamps after live activity changes. */
     private fun applyPrimaryTracking(
         state: AppleIslandState,
         prevPrimary: AppleActivityRecord?,
@@ -448,7 +576,6 @@ object AppleIslandReducer {
         val prevPrio = state.config.priorityOf(prevPrimary.kind, prevPrimary.lifecycle)
         val nextPrio = state.config.priorityOf(nextPrimary.kind, nextPrimary.lifecycle)
         val withinDebounce = (nowMs - state.lastPrimarySwitchMs) < state.config.primaryDebounceMs
-        // Higher priority or urgent skips debounce; equal-priority switch within debounce keeps previous startedAt advantage.
         return if (!withinDebounce || nextPrio > prevPrio || nextPrimary.urgent) {
             state.copy(lastPrimaryId = nextPrimary.id, lastPrimarySwitchMs = nowMs)
         } else {

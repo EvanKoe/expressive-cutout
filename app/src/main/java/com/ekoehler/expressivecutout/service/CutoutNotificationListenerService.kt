@@ -216,7 +216,7 @@ class CutoutNotificationListenerService : NotificationListenerService() {
         active.sortedBy { it.postTime }.forEach { it.publishMediaArt() }
     }
 
-    /** Recovers an already-running Amap/navigation notification after a service bind/rebind (T15). */
+    /** Recovers an already-running navigation notification after a service bind or rebind. */
     private fun seedActiveNavigation() {
         val active = runCatching { activeNotifications }.getOrNull() ?: return
         val nav = active.sortedByDescending { it.postTime }
@@ -229,6 +229,10 @@ class CutoutNotificationListenerService : NotificationListenerService() {
         }
     }
 
+    /**
+     * Clears the published state when the framework unbinds the listener, which is what
+     * [MainActivity] watches to know a rebind is needed.
+     */
     override fun onListenerDisconnected() {
         if (instance === this) instance = null
         _bound.value = false
@@ -725,7 +729,6 @@ class CutoutNotificationListenerService : NotificationListenerService() {
             currentMediaArtKey = null
             MediaArtBus.update(null)
         }
-        // Clears navigation live activity when navigation ends or its ongoing notification leaves
         if (sbn?.key != null && sbn.key == currentNavigationKey) {
             currentNavigationKey = null
             ActiveNavigationBus.update(null)

@@ -73,6 +73,7 @@ import com.ekoehler.expressivecutout.data.EmptyPillInfoSettings
 import com.ekoehler.expressivecutout.data.asEmptyInfoCutout
 import com.ekoehler.expressivecutout.data.asHiddenEmptyCutout
 import com.ekoehler.expressivecutout.events.BatteryBus
+import com.ekoehler.expressivecutout.events.NavigationNotificationParser
 import com.ekoehler.expressivecutout.data.DynamicTilePreferences
 import com.ekoehler.expressivecutout.data.EventPreferences
 import com.ekoehler.expressivecutout.data.IconPreferences
@@ -243,8 +244,8 @@ class IslandOverlayController(private val context: Context) {
         get() = appearanceState.value.islandStyle == IslandStyle.SAMSUNG_NOW_BAR
 
     /**
-     * Apple Dynamic Island engine state (DYNAMIC_ISLAND_SPEC), strictly mutually exclusive with
-     * Legacy behaviour: active iff [BehaviourSettings.behaviourMode] == [BehaviourMode.APPLE_DYNAMIC_ISLAND].
+     * Apple Dynamic Island engine state, strictly mutually exclusive with legacy behaviour: active
+     * iff [BehaviourSettings.behaviourMode] == [BehaviourMode.APPLE_DYNAMIC_ISLAND].
      */
     private val isAppleMode: Boolean
         get() = behaviourState.value.behaviourMode == BehaviourMode.APPLE_DYNAMIC_ISLAND
@@ -252,8 +253,18 @@ class IslandOverlayController(private val context: Context) {
     private var appleTickJob: Job? = null
     private var appleRevisionCounter: Long = 0L
     private var appleSessionCounter: Long = 0L
-    private val appleActiveIds = mutableMapOf<String, String>() // slotKey -> current live activity id
+    private val appleActiveIds = mutableMapOf<String, String>()
     private var appleCarouselOffset: Int = 0
+
+    /**
+     * Keys of live activities explicitly dismissed by the user in Apple mode so periodic bus ticks
+     * do not resurrect a dismissed tile until its underlying track, timer, call, or route changes.
+     */
+    private var appleDismissedMusicKey: String? = null
+    private var appleDismissedCallKey: String? = null
+    private var appleDismissedTimerKey: String? = null
+    private var appleDismissedNavigationKey: String? = null
+    private val appleDismissedProgressKeys = mutableSetOf<String>()
 
     /** Live navigation state (Amap driving/walking/cycling & standard CATEGORY_NAVIGATION). */
     private var navigationActive = false
@@ -911,7 +922,6 @@ class IslandOverlayController(private val context: Context) {
                     primaryDebounceMs = next.applePrimaryDebounceMs.toLong(),
                 ),
             )
-            // Strict mutual exclusion between Legacy behaviour and Apple Dynamic Island behaviour.
             if (previousMode != next.behaviourMode) {
                 if (next.behaviourMode == BehaviourMode.APPLE_DYNAMIC_ISLAND) {
                     enterAppleBehaviourMode()
@@ -1141,7 +1151,7 @@ class IslandOverlayController(private val context: Context) {
             normalOnly = previous.normalOnly,
         )
         lastMusicEvent = refreshed
-        if (isAppleMode && musicPlaying && !playerAppHidden) {
+        if (isAppleMode && musicPlaying && !playerAppHidden && !isAppleMusicDismissed(refreshed)) {
             upsertAppleLive(SLOT_MUSIC, AppleActivityKind.MEDIA, AppleActivityLifecycle.ACTIVE, refreshed)
         } else if (isSamsungStyle && musicPlaying && !playerAppHidden) {
             upsertSamsungEntry(
@@ -1232,11 +1242,16 @@ class IslandOverlayController(private val context: Context) {
             // Once the session ends there's nothing to return to.
             if (now == null) {
                 lastMusicEvent = null
+                appleDismissedMusicKey = null
                 if (isAppleMode) endAppleSlot(SLOT_MUSIC)
             } else if (isAppleMode && lastMusicEvent != null && !shouldHideForPlayerApp()) {
-                // T18: Paused media lowers priority (60 -> 30) and playing raises it back to 60.
-                val lifecycle = if (musicPlaying) AppleActivityLifecycle.ACTIVE else AppleActivityLifecycle.PAUSED
-                upsertAppleLive(SLOT_MUSIC, AppleActivityKind.MEDIA, lifecycle, lastMusicEvent!!)
+                if (currentMusicDismissKey() != appleDismissedMusicKey) {
+                    appleDismissedMusicKey = null
+                }
+                if (!isAppleMusicDismissed()) {
+                    val lifecycle = if (musicPlaying) AppleActivityLifecycle.ACTIVE else AppleActivityLifecycle.PAUSED
+                    upsertAppleLive(SLOT_MUSIC, AppleActivityKind.MEDIA, lifecycle, lastMusicEvent!!)
+                }
             }
             if (!isAppleMode && isSamsungStyle && !musicPlaying) {
                 removeSamsungSlot(SLOT_MUSIC)
@@ -1301,7 +1316,7 @@ class IslandOverlayController(private val context: Context) {
         } else {
             if (!phoneAppHidden) return
             phoneAppHidden = false
-            if (isAppleMode && callActive && lastCallEvent != null) {
+            if (isAppleMode && callActive && lastCallEvent != null && appleDismissedCallKey == null) {
                 upsertAppleLive(SLOT_CALL, AppleActivityKind.CALL, AppleActivityLifecycle.ACTIVE, lastCallEvent!!.copy(initiallyExpanded = false))
                 return
             }
@@ -1367,7 +1382,7 @@ class IslandOverlayController(private val context: Context) {
         } else {
             if (!playerAppHidden) return
             playerAppHidden = false
-            if (isAppleMode && musicPlaying && lastMusicEvent != null) {
+            if (isAppleMode && musicPlaying && lastMusicEvent != null && !isAppleMusicDismissed()) {
                 upsertAppleLive(SLOT_MUSIC, AppleActivityKind.MEDIA, AppleActivityLifecycle.ACTIVE, lastMusicEvent!!.copy(initiallyExpanded = false))
                 return
             }
@@ -1406,6 +1421,7 @@ class IslandOverlayController(private val context: Context) {
             if (call == null) {
                 lastCallEvent = null
                 phoneAppHidden = false
+                appleDismissedCallKey = null
                 if (isAppleMode) endAppleSlot(SLOT_CALL)
                 else if (isSamsungStyle) removeSamsungSlot(SLOT_CALL)
             }
@@ -1435,10 +1451,10 @@ class IslandOverlayController(private val context: Context) {
             pruneSatellite()
             if (timer == null) {
                 lastTimerEvent = null
+                appleDismissedTimerKey = null
                 if (isAppleMode) endAppleSlot(SLOT_TIMER)
                 else if (isSamsungStyle) removeSamsungSlot(SLOT_TIMER)
             }
-            // Also refresh a background timer entry in the active engine even when another card is focused.
             if (timer != null && lastTimerEvent != null) {
                 val updatedTimer = lastTimerEvent!!.copy(
                     actions = resolver.timerActions(timer.actions),
@@ -1447,7 +1463,9 @@ class IslandOverlayController(private val context: Context) {
                 )
                 lastTimerEvent = updatedTimer
                 if (isAppleMode) {
-                    upsertAppleLive(SLOT_TIMER, AppleActivityKind.TIMER, AppleActivityLifecycle.ACTIVE, updatedTimer)
+                    if (appleDismissedTimerKey == null) {
+                        upsertAppleLive(SLOT_TIMER, AppleActivityKind.TIMER, AppleActivityLifecycle.ACTIVE, updatedTimer)
+                    }
                 } else if (isSamsungStyle) {
                     upsertSamsungEntry(
                         SamsungStackEntry(slotKey = SLOT_TIMER, event = updatedTimer, deadlineMs = null),
@@ -1491,6 +1509,7 @@ class IslandOverlayController(private val context: Context) {
             if (nav == null || !behaviourState.value.amapNavigationEnabled) {
                 lastNavigationEvent = null
                 navigationAppHidden = false
+                appleDismissedNavigationKey = null
                 if (isAppleMode) {
                     endAppleSlot(SLOT_NAVIGATION)
                 } else if (isSamsungStyle) {
@@ -1511,7 +1530,7 @@ class IslandOverlayController(private val context: Context) {
                         IslandAction(
                             label = action.title,
                             intent = action.intent,
-                            destructive = action.title.contains("结束") || action.title.contains("退出") || action.title.contains("停止"),
+                            destructive = NavigationNotificationParser.isStopAction(action.title, context),
                         )
                     },
                 )
@@ -1556,7 +1575,10 @@ class IslandOverlayController(private val context: Context) {
             }
             navigationAppHidden = false
             if (isAppleMode) {
-                upsertAppleLive(SLOT_NAVIGATION, AppleActivityKind.NAVIGATION, AppleActivityLifecycle.ACTIVE, refreshed)
+                if (appleDismissedNavigationKey != nav.notificationKey) {
+                    appleDismissedNavigationKey = null
+                    upsertAppleLive(SLOT_NAVIGATION, AppleActivityKind.NAVIGATION, AppleActivityLifecycle.ACTIVE, refreshed)
+                }
             } else if (isSamsungStyle) {
                 upsertSamsungEntry(
                     SamsungStackEntry(slotKey = SLOT_NAVIGATION, event = refreshed, deadlineMs = null),
@@ -1576,11 +1598,13 @@ class IslandOverlayController(private val context: Context) {
         }
     }
 
+    /** True when the navigation app currently driving [ActiveNavigationBus] is in the foreground. */
     private fun navigationAppInForeground(): Boolean {
         val navPkg = ActiveNavigationBus.state.value?.packageName ?: return false
         return foregroundPackage != null && foregroundPackage == navPkg
     }
 
+    /** True when foreground avoidance should hide the navigation pill while the nav app is open. */
     private fun shouldHideForNavigationApp(): Boolean =
         behaviourState.value.hideNavigationInForeground && navigationActive && navigationAppInForeground()
 
@@ -1621,7 +1645,9 @@ class IslandOverlayController(private val context: Context) {
             val navEvent = lastNavigationEvent?.copy(initiallyExpanded = false) ?: return
             if (!navigationActive) return
             if (isAppleMode) {
-                upsertAppleLive(SLOT_NAVIGATION, AppleActivityKind.NAVIGATION, AppleActivityLifecycle.ACTIVE, navEvent)
+                if (appleDismissedNavigationKey == null) {
+                    upsertAppleLive(SLOT_NAVIGATION, AppleActivityKind.NAVIGATION, AppleActivityLifecycle.ACTIVE, navEvent)
+                }
                 return
             }
             if (isSamsungStyle) {
@@ -2477,6 +2503,7 @@ class IslandOverlayController(private val context: Context) {
         scheduleSamsungExpiry(entry.slotKey, entry.deadlineMs)
     }
 
+    /** Arms or cancels the per-slot auto-expiry timer for [slotKey] inside [samsungStack]. */
     private fun scheduleSamsungExpiry(slotKey: String, deadlineMs: Long?) {
         samsungExpiryJobs.remove(slotKey)?.cancel()
         if (deadlineMs == null) return
@@ -2557,6 +2584,7 @@ class IslandOverlayController(private val context: Context) {
         clearSamsungStack()
         appleTickJob?.cancel()
         appleActiveIds.clear()
+        clearAppleDismissedKeys()
         appleCarouselOffset = 0
         val now = SystemClock.elapsedRealtime()
         val liveSnapshot = buildList {
@@ -2643,6 +2671,7 @@ class IslandOverlayController(private val context: Context) {
         appleTickJob?.cancel()
         appleTickJob = null
         appleActiveIds.clear()
+        clearAppleDismissedKeys()
         appleCarouselOffset = 0
         appleState = AppleIslandState()
         clearSatellite()
@@ -2655,12 +2684,54 @@ class IslandOverlayController(private val context: Context) {
         }
     }
 
+    /** Clears all user-dismissed Apple mode live-activity keys. */
+    private fun clearAppleDismissedKeys() {
+        appleDismissedMusicKey = null
+        appleDismissedCallKey = null
+        appleDismissedTimerKey = null
+        appleDismissedNavigationKey = null
+        appleDismissedProgressKeys.clear()
+    }
+
+    /** Builds a stable identity key for the current music track so a dismissed track stays dismissed until changed. */
+    private fun currentMusicDismissKey(event: IslandEvent? = lastMusicEvent): String? {
+        val nowPlaying = NowPlayingBus.state.value
+        if (nowPlaying != null) {
+            return "${nowPlaying.packageName}|${nowPlaying.title}|${nowPlaying.artist.orEmpty()}"
+        }
+        return event?.let { "${it.packageName.orEmpty()}|${it.label}|${it.detail.orEmpty()}" }
+    }
+
+    /** Returns true when the current music track was explicitly dismissed by the user in Apple mode. */
+    private fun isAppleMusicDismissed(event: IslandEvent? = lastMusicEvent): Boolean =
+        appleDismissedMusicKey != null && currentMusicDismissKey(event) == appleDismissedMusicKey
+
+    /** Remembers which live activity the user explicitly dismissed so periodic bus refreshes do not resurrect it. */
+    private fun recordAppleDismissedActivity(vm: AppleIslandViewModel, targetId: String?) {
+        if (targetId == null) return
+        val record = vm.expanded?.takeIf { it.id == targetId }
+            ?: vm.orderedActivities.firstOrNull { it.id == targetId }
+            ?: return
+        when (record.kind) {
+            AppleActivityKind.MEDIA -> appleDismissedMusicKey = currentMusicDismissKey(record.event)
+            AppleActivityKind.CALL -> appleDismissedCallKey = OnCallBus.state.value?.let { "${it.packageName}|${it.callerLabel}" } ?: SLOT_CALL
+            AppleActivityKind.TIMER -> appleDismissedTimerKey = "${record.event.packageName.orEmpty()}|${RunningTimerBus.state.value?.label ?: record.event.label}"
+            AppleActivityKind.NAVIGATION -> appleDismissedNavigationKey = ActiveNavigationBus.state.value?.notificationKey ?: SLOT_NAVIGATION
+            AppleActivityKind.PROGRESS -> {
+                appleActiveIds.entries.firstOrNull { it.value == targetId }?.key?.let(appleDismissedProgressKeys::add)
+            }
+            else -> Unit
+        }
+    }
+
+    /** Allocates a unique monotonic session ID for [slotKey] inside [AppleIslandReducer]. */
     private fun mintAppleId(slotKey: String): String {
         val id = "$slotKey#${++appleSessionCounter}"
         appleActiveIds[slotKey] = id
         return id
     }
 
+    /** Upserts a live activity for [slotKey] into [AppleIslandReducer]. */
     private fun upsertAppleLive(
         slotKey: String,
         kind: AppleActivityKind,
@@ -2688,12 +2759,14 @@ class IslandOverlayController(private val context: Context) {
         dispatchApple(AppleEngineEvent.Upsert(record, now))
     }
 
+    /** Ends the active Apple engine session currently bound to [slotKey], if any. */
     private fun endAppleSlot(slotKey: String) {
         val id = appleActiveIds.remove(slotKey) ?: return
         val now = SystemClock.elapsedRealtime()
         dispatchApple(AppleEngineEvent.End(id = id, revision = ++appleRevisionCounter, nowMs = now))
     }
 
+    /** Runs [engineEvent] through [AppleIslandReducer], projects the result onto the overlay, and arms the next tick. */
     private fun dispatchApple(engineEvent: AppleEngineEvent, collapseOnChange: Boolean = false) {
         val prevPresentation = appleState.toViewModel(SystemClock.elapsedRealtime()).presentation
         appleState = AppleIslandReducer.reduce(appleState, engineEvent)
@@ -2712,12 +2785,15 @@ class IslandOverlayController(private val context: Context) {
         scheduleAppleNextTick(now)
     }
 
+    /** Schedules a single wake-up tick for the earliest pending transient expiry, cooldown end, or activity timeout. */
     private fun scheduleAppleNextTick(nowMs: Long) {
         appleTickJob?.cancel()
         appleTickJob = null
         if (!isAppleMode) return
+        val transientExpanded = appleState.activeTransient != null &&
+            appleState.expandedId == appleState.activeTransient?.id
         val wakePoints = buildList {
-            if (appleState.activeTransient != null && appleState.activeTransientEndMs > nowMs) {
+            if (!transientExpanded && appleState.activeTransient != null && appleState.activeTransientEndMs > nowMs) {
                 add(appleState.activeTransientEndMs)
             }
             if (appleState.transientCooldownUntilMs > nowMs && appleState.transientQueue.isNotEmpty()) {
@@ -2744,12 +2820,13 @@ class IslandOverlayController(private val context: Context) {
                 samsungStack.value = SamsungStackState()
                 forcedExpanded.value = null
                 expanded = false
+                if (collapse) collapseTrigger.value = System.currentTimeMillis()
                 currentEvent.value = null
                 syncWindowSize()
             }
             AppleIslandPresentation.EXPANDED -> {
                 clearSatellite()
-                val target = vm.expanded?.event
+                val target = vm.expanded?.event ?: vm.expandedTransient?.event
                 forcedExpanded.value = null
                 expanded = true
                 currentEvent.value = target
@@ -2804,8 +2881,10 @@ class IslandOverlayController(private val context: Context) {
             is CutoutSignal.Call -> {
                 callActive = true
                 lastCallEvent = resolvedEvent
-                if (shouldHideForPhoneApp()) {
-                    phoneAppHidden = true
+                val callKey = "${signal.packageName}|${resolvedEvent.label}"
+                if (appleDismissedCallKey != callKey) appleDismissedCallKey = null
+                if (shouldHideForPhoneApp() || appleDismissedCallKey != null) {
+                    phoneAppHidden = shouldHideForPhoneApp()
                     endAppleSlot(SLOT_CALL)
                 } else {
                     phoneAppHidden = false
@@ -2823,8 +2902,11 @@ class IslandOverlayController(private val context: Context) {
                 if (!behaviourState.value.amapNavigationEnabled) return
                 navigationActive = true
                 lastNavigationEvent = resolvedEvent
-                if (shouldHideForNavigationApp()) {
-                    navigationAppHidden = true
+                if (signal.key != null && appleDismissedNavigationKey != signal.key) {
+                    appleDismissedNavigationKey = null
+                }
+                if (shouldHideForNavigationApp() || appleDismissedNavigationKey != null) {
+                    navigationAppHidden = shouldHideForNavigationApp()
                     endAppleSlot(SLOT_NAVIGATION)
                 } else {
                     navigationAppHidden = false
@@ -2840,6 +2922,9 @@ class IslandOverlayController(private val context: Context) {
             is CutoutSignal.Timer -> {
                 timerActive = true
                 lastTimerEvent = resolvedEvent
+                val timerKey = "${signal.packageName}|${resolvedEvent.label}"
+                if (appleDismissedTimerKey != timerKey) appleDismissedTimerKey = null
+                if (appleDismissedTimerKey != null) return
                 upsertAppleLive(
                     slotKey = SLOT_TIMER,
                     kind = AppleActivityKind.TIMER,
@@ -2850,8 +2935,11 @@ class IslandOverlayController(private val context: Context) {
             is CutoutSignal.Music -> {
                 musicPlaying = true
                 lastMusicEvent = resolvedEvent
-                if (shouldHideForPlayerApp()) {
-                    playerAppHidden = true
+                if (currentMusicDismissKey(resolvedEvent) != appleDismissedMusicKey) {
+                    appleDismissedMusicKey = null
+                }
+                if (shouldHideForPlayerApp() || isAppleMusicDismissed(resolvedEvent)) {
+                    playerAppHidden = shouldHideForPlayerApp()
                     endAppleSlot(SLOT_MUSIC)
                 } else {
                     playerAppHidden = false
@@ -2867,6 +2955,7 @@ class IslandOverlayController(private val context: Context) {
                 if (signal.progressData != null) {
                     val slot = "prog:${signal.key ?: signal.packageName}"
                     if (signal.progressData.isComplete) {
+                        appleDismissedProgressKeys.remove(slot)
                         endAppleSlot(slot)
                         dispatchApple(
                             AppleEngineEvent.Transient(
@@ -2881,7 +2970,7 @@ class IslandOverlayController(private val context: Context) {
                                 nowMs = now,
                             ),
                         )
-                    } else {
+                    } else if (slot !in appleDismissedProgressKeys) {
                         upsertAppleLive(
                             slotKey = slot,
                             kind = AppleActivityKind.PROGRESS,
@@ -2892,13 +2981,15 @@ class IslandOverlayController(private val context: Context) {
                     }
                 } else {
                     val dedup = signal.key ?: "${signal.packageName}:${signal.title.orEmpty()}"
+                    val notificationDurationMs = (behaviourState.value.normalDurationSeconds * 1_000L)
+                        .coerceAtLeast(appleState.config.transientDurationMs)
                     dispatchApple(
                         AppleEngineEvent.Transient(
                             alert = AppleTransientAlert(
                                 id = "notif:${resolvedEvent.id}",
                                 dedupKey = dedup,
                                 priority = 10,
-                                durationMs = appleState.config.transientDurationMs,
+                                durationMs = notificationDurationMs,
                                 createdAt = now,
                                 event = resolvedEvent,
                             ),
@@ -3204,7 +3295,6 @@ class IslandOverlayController(private val context: Context) {
             if (signal is CutoutSignal.Call && tileEnabled[DynamicTile.PHONE] == false) return@collect
             // Skip the running timer when the timer tile is turned off.
             if (signal is CutoutSignal.Timer && tileEnabled[DynamicTile.TIMER] == false) return@collect
-            // Skip live navigation when the user turned off Amap navigation.
             if (signal is CutoutSignal.Navigation && !behaviourState.value.amapNavigationEnabled) return@collect
             // Skip anything posted by an app the user muted on the Apps screen.
             if (signal.sourcePackage() in disabledApps) return@collect
@@ -3535,12 +3625,15 @@ class IslandOverlayController(private val context: Context) {
             val now = SystemClock.elapsedRealtime()
             val vm = appleState.toViewModel(now)
             if (targetExpanded) {
-                val activeId = vm.orderedActivities.getOrNull(appleCarouselOffset)?.id ?: vm.primary?.id
+                val activeId = when (vm.presentation) {
+                    AppleIslandPresentation.TRANSIENT -> vm.transient?.id
+                    AppleIslandPresentation.EXPANDED -> vm.expanded?.id ?: vm.expandedTransient?.id
+                    else -> vm.orderedActivities.getOrNull(appleCarouselOffset)?.id ?: vm.primary?.id
+                }
                 if (activeId != null) {
                     dispatchApple(AppleEngineEvent.Expand(activeId, now))
                 }
-            } else {
-                // T08: collapsing never ends the background activity.
+            } else if (appleState.expandedId != null) {
                 dispatchApple(AppleEngineEvent.Collapse(now))
             }
             return
@@ -3817,28 +3910,19 @@ class IslandOverlayController(private val context: Context) {
         if (isAppleMode) {
             val now = SystemClock.elapsedRealtime()
             val vm = appleState.toViewModel(now)
-            when (vm.presentation) {
-                AppleIslandPresentation.TRANSIENT -> {
-                    appleState = appleState.copy(activeTransient = null, activeTransientEndMs = 0L)
-                    dispatchApple(AppleEngineEvent.Tick(now), collapseOnChange = true)
-                }
-                AppleIslandPresentation.EXPANDED -> {
-                    dispatchApple(AppleEngineEvent.Collapse(now), collapseOnChange = true)
-                }
-                else -> {
-                    val targetId = vm.orderedActivities.getOrNull(appleCarouselOffset)?.id ?: vm.primary?.id
-                    if (targetId != null) {
-                        appleActiveIds.entries.removeAll { it.value == targetId }
-                        dispatchApple(
-                            AppleEngineEvent.End(id = targetId, revision = ++appleRevisionCounter, nowMs = now),
-                            collapseOnChange = true,
-                        )
-                    } else {
-                        currentEvent.value = null
-                        syncWindowSize()
-                    }
-                }
+            val targetId = when (vm.presentation) {
+                AppleIslandPresentation.TRANSIENT -> vm.transient?.id
+                AppleIslandPresentation.EXPANDED -> vm.expanded?.id ?: vm.expandedTransient?.id
+                else -> vm.orderedActivities.getOrNull(appleCarouselOffset)?.id ?: vm.primary?.id
             }
+            recordAppleDismissedActivity(vm, targetId)
+            if (targetId != null) {
+                appleActiveIds.entries.removeAll { it.value == targetId }
+            }
+            dispatchApple(
+                AppleEngineEvent.Dismiss(nowMs = now, targetId = targetId),
+                collapseOnChange = true,
+            )
             return
         }
         if (isSamsungStyle) {
@@ -3902,6 +3986,7 @@ class IslandOverlayController(private val context: Context) {
         is CutoutSignal.SystemEnded -> null
     }
 
+    /** Returns the collapsed navigation pill to restore after an interruption, or null when hidden or inactive. */
     private fun navigationPillToReturnTo(): IslandEvent? {
         if (showingLiveTile()) return null
         if (!navigationActive || !behaviourState.value.amapNavigationEnabled) return null

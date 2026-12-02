@@ -10,8 +10,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Unit tests for [SamsungStackState], side-arc geometry and visibility, and [IslandStyle]. */
 class SamsungNowBarTest {
 
+    /** Builds a minimal [IslandEvent] for stack ordering assertions. */
     private fun fakeEvent(id: Long, label: String): IslandEvent = IslandEvent(
         id = id,
         icon = IslandIcon.Vector(Icons.Rounded.Notifications),
@@ -38,19 +40,16 @@ class SamsungNowBarTest {
             .upsert(SamsungStackEntry(SLOT_TIMER, fakeEvent(1L, "Timer")))
             .upsert(SamsungStackEntry(SLOT_MUSIC, fakeEvent(2L, "Music")))
 
-        // Active at index 1 (rightmost): left arc only
         assertEquals(1, stack.activeIndex)
         assertTrue(stack.hasLeftArc)
         assertFalse(stack.hasRightArc)
 
-        // Swipe right (delta = -1) pulls left sibling into focus -> index 0: right arc only
         stack = stack.moveBy(-1)
         assertEquals(0, stack.activeIndex)
         assertEquals(SLOT_TIMER, stack.activeEntry?.slotKey)
         assertFalse(stack.hasLeftArc)
         assertTrue(stack.hasRightArc)
 
-        // Swiping further right clamps at 0
         assertEquals(stack, stack.moveBy(-1))
     }
 
@@ -61,25 +60,21 @@ class SamsungNowBarTest {
             .upsert(SamsungStackEntry("notif:remote", fakeEvent(2L, "Remote")))
             .upsert(SamsungStackEntry(SLOT_MUSIC, fakeEvent(3L, "Music")))
 
-        // Active at index 2 -> left arc only
         assertEquals(2, stack.activeIndex)
         assertTrue(stack.hasLeftArc)
         assertFalse(stack.hasRightArc)
 
-        // Move to middle index 1 ("Remote") -> BOTH arcs visible (1:1 Samsung reference)
         stack = stack.moveBy(-1)
         assertEquals(1, stack.activeIndex)
         assertEquals("notif:remote", stack.activeEntry?.slotKey)
         assertTrue(stack.hasLeftArc)
         assertTrue(stack.hasRightArc)
 
-        // Move left to index 0 ("Timer") -> right arc only
         stack = stack.moveBy(-1)
         assertEquals(0, stack.activeIndex)
         assertFalse(stack.hasLeftArc)
         assertTrue(stack.hasRightArc)
 
-        // Move back right (delta = +1) -> middle again -> both arcs
         stack = stack.moveBy(+1)
         assertEquals(1, stack.activeIndex)
         assertTrue(stack.hasLeftArc)
@@ -91,9 +86,8 @@ class SamsungNowBarTest {
         val initial = SamsungStackState()
             .upsert(SamsungStackEntry(SLOT_TIMER, fakeEvent(1L, "12:58")))
             .upsert(SamsungStackEntry(SLOT_MUSIC, fakeEvent(2L, "Song A")))
-            .moveBy(-1) // Focus on Timer (index 0)
+            .moveBy(-1)
 
-        // Background music track update must not steal focus away from Timer
         val updated = initial.upsert(
             SamsungStackEntry(SLOT_MUSIC, fakeEvent(3L, "Song B")),
             focusNew = false,
@@ -138,13 +132,11 @@ class SamsungNowBarTest {
 
     @Test
     fun alwaysShowSideArcsToggleOnlyDecoratesSingleActivity() {
-        // Off: strict original Samsung dynamic rule
         assertEquals(false to false, samsungSideArcVisibility(false, false, alwaysShowForSingle = false))
         assertEquals(true to false, samsungSideArcVisibility(true, false, alwaysShowForSingle = false))
         assertEquals(false to true, samsungSideArcVisibility(false, true, alwaysShowForSingle = false))
         assertEquals(true to true, samsungSideArcVisibility(true, true, alwaysShowForSingle = false))
 
-        // On: single activity gets decorative arcs on both sides; multi-activity still follows true stack position
         assertEquals(true to true, samsungSideArcVisibility(false, false, alwaysShowForSingle = true))
         assertEquals(true to false, samsungSideArcVisibility(true, false, alwaysShowForSingle = true))
         assertEquals(false to true, samsungSideArcVisibility(false, true, alwaysShowForSingle = true))

@@ -26,6 +26,7 @@ import com.ekoehler.expressivecutout.data.IslandStyle
 import com.ekoehler.expressivecutout.data.MusicTileSettings
 import com.ekoehler.expressivecutout.data.PhoneTileSettings
 import com.ekoehler.expressivecutout.data.TimerTileSettings
+import com.ekoehler.expressivecutout.events.NavigationNotificationParser
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.sign
 
@@ -213,8 +214,7 @@ class IconResolver(private val context: Context) {
     ): IslandIcon? {
         val appDrawable = runCatching { context.packageManager.getApplicationIcon(packageName) }.getOrNull()
         if (samsungStyle && !preferDynamicColor) {
-            // Samsung Now Bar displays 3rd-party notifications with the posting app's full-bleed
-            // launcher icon clipped directly into the One UI Squircle mask.
+            // Samsung Now Bar uses the posting app's full-bleed launcher icon inside a squircle mask.
             appDrawable?.let { return IslandIcon.Raster(it.toFullBleedImageBitmap(), tint = false) }
             largeIcon?.loadImageBitmapOrNull(context)?.let { return IslandIcon.Raster(it, tint = false) }
             smallIcon?.loadImageBitmapOrNull(context)?.let { return IslandIcon.Raster(it, tint = true) }
@@ -447,7 +447,7 @@ class IconResolver(private val context: Context) {
                 IslandAction(
                     label = action.title,
                     intent = action.intent,
-                    destructive = action.title.contains("结束") || action.title.contains("退出") || action.title.contains("停止"),
+                    destructive = NavigationNotificationParser.isStopAction(action.title, context),
                 )
             },
             navigation = NavigationTileOptions(packageName = packageName),

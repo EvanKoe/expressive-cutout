@@ -518,7 +518,7 @@
     <string name="behaviour_apple_enable_desc">Run priority Live Activity scheduling and Apple gestures; turns off original behaviour.</string>
     <string name="behaviour_apple_rules_title">Apple behaviour rules</string>
     <string name="behaviour_apple_rules_priority">Priority: Call (100) &gt; Amap Nav (90) &gt; Recording (80) &gt; Timer (70) &gt; Playing Media (60) &gt; Progress (50) &gt; Paused Media (30).</string>
-    <string name="behaviour_apple_rules_gestures">Gestures: Tap opens the active app (background task keeps running); long-press expands details &amp; controls; tap outside or swipe up collapses.</string>
+    <string name="behaviour_apple_rules_gestures">Gestures: Tap opens the active app (or expands if there is no launch action); long-press or swipe down expands details &amp; controls; tap outside or swipe up collapses; swipe sideways dismisses.</string>
     <string name="behaviour_apple_long_press_label">Long-press expand delay</string>
     <string name="behaviour_apple_debounce_label">Primary switch debounce</string>
     <string name="behaviour_amap_summary_title">Amap navigation optimised for Samsung</string>
@@ -825,4 +825,106 @@
     <string name="hotspot_turn_off_color">Turn off button color</string>
     <string name="hotspot_turn_off">Turn off</string>
     <string name="hotspot_turn_off_failed">Couldn\'t turn the hotspot off</string>
+
+    <!-- Navigation notification parser keywords & compact labels -->
+    <string-array name="nav_keywords">
+        <item>navigation</item>
+        <item>driving</item>
+        <item>walking</item>
+        <item>cycling</item>
+        <item>turn left</item>
+        <item>turn right</item>
+        <item>head </item>
+        <item>continue</item>
+        <item>exit</item>
+        <item>arriving</item>
+        <item>eta</item>
+        <item>roundabout</item>
+        <item>u-turn</item>
+        <item>destination</item>
+    </string-array>
+    <string-array name="nav_non_nav_keywords">
+        <item>offline map</item>
+        <item>download complete</item>
+        <item>downloading</item>
+        <item>version update</item>
+        <item>coupon</item>
+        <item>promotion</item>
+    </string-array>
+    <string-array name="nav_active_override_keywords">
+        <item>navigating</item>
+        <item>exit navigation</item>
+        <item>stop navigation</item>
+    </string-array>
+    <string-array name="nav_stop_action_keywords">
+        <item>end</item>
+        <item>exit</item>
+        <item>stop</item>
+    </string-array>
+    <string-array name="nav_turn_short_keywords">
+        <item>turn left</item>
+        <item>turn right</item>
+        <item>u-turn</item>
+        <item>straight</item>
+        <item>keep left</item>
+        <item>keep right</item>
+        <item>roundabout</item>
+        <item>exit</item>
+        <item>arriving</item>
+    </string-array>
+    <string-array name="nav_km_units">
+        <item>km</item>
+        <item>kilometers</item>
+        <item>kilometres</item>
+    </string-array>
+    <string-array name="nav_meter_units">
+        <item>m</item>
+        <item>meters</item>
+        <item>metres</item>
+    </string-array>
+    <string-array name="nav_hour_units">
+        <item>h</item>
+        <item>hr</item>
+        <item>hrs</item>
+        <item>hour</item>
+        <item>hours</item>
+    </string-array>
+    <string-array name="nav_minute_units">
+        <item>min</item>
+        <item>mins</item>
+        <item>minute</item>
+        <item>minutes</item>
+    </string-array>
+    <string-array name="nav_time_prefixes">
+        <item>left</item>
+        <item>about</item>
+        <item>eta</item>
+    </string-array>
+    <string-array name="nav_title_prefixes_to_strip">
+        <item>Amap</item>
+        <item>Navigating</item>
+        <item>Navigation</item>
+    </string-array>
+    <string-array name="nav_mode_walking_keywords">
+        <item>walking</item>
+        <item>walk</item>
+    </string-array>
+    <string-array name="nav_mode_cycling_keywords">
+        <item>cycling</item>
+        <item>bike</item>
+        <item>bicycle</item>
+        <item>e-bike</item>
+    </string-array>
+    <string-array name="nav_mode_driving_keywords">
+        <item>driving</item>
+        <item>drive</item>
+        <item>lane</item>
+        <item>highway</item>
+        <item>expressway</item>
+    </string-array>
+    <string name="nav_compact_time_hours">%1$sh</string>
+    <string name="nav_compact_time_minutes">%1$sm</string>
+    <string name="nav_compact_fallback">Nav</string>
+    <string name="nav_default_title_amap">Amap navigation</string>
+    <string name="nav_default_title_generic">Navigating</string>
 </resources>

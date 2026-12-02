@@ -14,6 +14,7 @@ import android.widget.RemoteViews
 import android.widget.TextView
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.ekoehler.expressivecutout.R
 import com.ekoehler.expressivecutout.core.ActiveNavigation
 import com.ekoehler.expressivecutout.core.CutoutSignal
 import com.ekoehler.expressivecutout.core.NavigationMode
@@ -21,17 +22,110 @@ import com.ekoehler.expressivecutout.overlay.loadImageBitmapOrNull
 import com.ekoehler.expressivecutout.overlay.toImageBitmap
 
 /**
+ * Locale-specific navigation keywords, unit labels, and fallback templates loaded from Android
+ * string resources (`values/strings.xml` and locale qualifiers) so [NavigationNotificationParser]
+ * keeps all language vocabulary out of Kotlin code.
+ */
+internal data class NavigationLocaleStrings(
+    val navKeywords: List<String>,
+    val nonNavKeywords: List<String>,
+    val activeOverrideKeywords: List<String>,
+    val stopActionKeywords: List<String>,
+    val turnShortKeywords: List<String>,
+    val kmUnits: List<String>,
+    val meterUnits: List<String>,
+    val hourUnits: List<String>,
+    val minuteUnits: List<String>,
+    val timePrefixes: List<String>,
+    val titlePrefixesToStrip: List<String>,
+    val walkingModeKeywords: List<String>,
+    val cyclingModeKeywords: List<String>,
+    val drivingModeKeywords: List<String>,
+    val compactTimeHoursTemplate: String,
+    val compactTimeMinutesTemplate: String,
+    val compactFallback: String,
+    val defaultTitleAmap: String,
+    val defaultTitleGeneric: String,
+) {
+    /** Builds the distance-matching pattern from the configured kilometre and metre unit tokens. */
+    val distanceRegex: Regex by lazy {
+        val units = (kmUnits + meterUnits)
+            .filter { it.isNotBlank() }
+            .sortedByDescending { it.length }
+            .joinToString("|") { unit ->
+                val escaped = Regex.escape(unit)
+                if (unit.all { it in 'a'..'z' || it in 'A'..'Z' }) "$escaped(?![a-zA-Z])" else escaped
+            }
+        Regex("""(\d+(?:\.\d+)?)\s*($units)""", RegexOption.IGNORE_CASE)
+    }
+
+    /** Builds the remaining-time pattern from the configured prefixes and hour/minute unit tokens. */
+    val timeLeftRegex: Regex by lazy {
+        val prefixes = timePrefixes
+            .filter { it.isNotBlank() }
+            .sortedByDescending { it.length }
+            .joinToString("|") { Regex.escape(it) }
+        val units = (hourUnits + minuteUnits)
+            .filter { it.isNotBlank() }
+            .sortedByDescending { it.length }
+            .joinToString("|") { unit ->
+                val escaped = Regex.escape(unit)
+                if (unit.all { it in 'a'..'z' || it in 'A'..'Z' }) "$escaped(?![a-zA-Z])" else escaped
+            }
+        val prefixPart = if (prefixes.isNotEmpty()) "(?:$prefixes)?\\s*" else ""
+        Regex("""$prefixPart(\d+)\s*($units)""", RegexOption.IGNORE_CASE)
+    }
+
+    /** Builds the leading-prefix strip pattern used before falling back to a raw title snippet. */
+    val titlePrefixRegex: Regex? by lazy {
+        val prefixes = titlePrefixesToStrip
+            .filter { it.isNotBlank() }
+            .sortedByDescending { it.length }
+            .joinToString("|") { Regex.escape(it) }
+        if (prefixes.isEmpty()) null else Regex("""^(?:$prefixes)[:：\s-]*""", RegexOption.IGNORE_CASE)
+    }
+
+    companion object {
+        /** Loads all navigation parser strings for the active locale of [context]. */
+        fun fromContext(context: Context): NavigationLocaleStrings {
+            val res = context.resources
+            return NavigationLocaleStrings(
+                navKeywords = res.getStringArray(R.array.nav_keywords).toList(),
+                nonNavKeywords = res.getStringArray(R.array.nav_non_nav_keywords).toList(),
+                activeOverrideKeywords = res.getStringArray(R.array.nav_active_override_keywords).toList(),
+                stopActionKeywords = res.getStringArray(R.array.nav_stop_action_keywords).toList(),
+                turnShortKeywords = res.getStringArray(R.array.nav_turn_short_keywords).toList(),
+                kmUnits = res.getStringArray(R.array.nav_km_units).toList(),
+                meterUnits = res.getStringArray(R.array.nav_meter_units).toList(),
+                hourUnits = res.getStringArray(R.array.nav_hour_units).toList(),
+                minuteUnits = res.getStringArray(R.array.nav_minute_units).toList(),
+                timePrefixes = res.getStringArray(R.array.nav_time_prefixes).toList(),
+                titlePrefixesToStrip = res.getStringArray(R.array.nav_title_prefixes_to_strip).toList(),
+                walkingModeKeywords = res.getStringArray(R.array.nav_mode_walking_keywords).toList(),
+                cyclingModeKeywords = res.getStringArray(R.array.nav_mode_cycling_keywords).toList(),
+                drivingModeKeywords = res.getStringArray(R.array.nav_mode_driving_keywords).toList(),
+                compactTimeHoursTemplate = res.getString(R.string.nav_compact_time_hours),
+                compactTimeMinutesTemplate = res.getString(R.string.nav_compact_time_minutes),
+                compactFallback = res.getString(R.string.nav_compact_fallback),
+                defaultTitleAmap = res.getString(R.string.nav_default_title_amap),
+                defaultTitleGeneric = res.getString(R.string.nav_default_title_generic),
+            )
+        }
+    }
+}
+
+/**
  * Recognises and parses live turn-by-turn navigation notifications — with dedicated support for
- * Amap / 高德地图 (`com.autonavi.minimap`) driving, walking, and cycling modes on Samsung One UI,
- * while also handling standard Android `CATEGORY_NAVIGATION` notifications.
+ * Amap (`com.autonavi.minimap`) driving, walking, and cycling modes on Samsung One UI, while also
+ * handling standard Android `CATEGORY_NAVIGATION` notifications.
  *
- * Amap frequently publishes ongoing foreground-service notifications whose text/turn arrow live
- * either in standard notification extras (`EXTRA_TITLE` / `EXTRA_TEXT` / `largeIcon`) or inside a
- * custom [RemoteViews] layout (`contentView` / `bigContentView`). Both are parsed defensively here
- * using only the notification object delivered to NotificationListenerService (never scraping UI).
+ * Reads standard notification extras (`EXTRA_TITLE` / `EXTRA_TEXT` / `largeIcon`) and falls back
+ * to inflating the notification's own [RemoteViews] layout (`contentView` / `bigContentView`)
+ * delivered to the notification listener, without scraping any on-screen UI.
  */
 object NavigationNotificationParser {
 
+    /** Package name of Amap, handled with extra ongoing-notification heuristics. */
     const val AMAP_PACKAGE = "com.autonavi.minimap"
 
     /** Known navigation packages whose ongoing route notifications are eligible for parsing. */
@@ -42,35 +136,22 @@ object NavigationNotificationParser {
         "com.google.android.apps.maps",
     )
 
-    private val NAV_KEYWORDS = listOf(
-        "导航", "驾车", "步行", "骑行", "左转", "右转", "直行", "掉头", "环岛",
-        "出口", "进入", "前方", "剩余", "预计", "到达", "路线", "车道", "高架",
-        "靠左", "靠右", "调头", "目的地", "米后", "公里后",
-        "turn left", "turn right", "head ", "continue", "exit", "arriving", "eta",
-    )
+    /** Maximum character count allowed for a compact trailing pill cue. */
+    private const val MAX_COMPACT_CUE_LENGTH = 6
 
-    private val NON_NAV_AMAP_KEYWORDS = listOf(
-        "离线地图", "下载完成", "正在下载", "版本更新", "安装包", "优惠券", "活动",
-    )
+    /** Fallback character count when trimming a long primary instruction into a compact cue. */
+    private const val FALLBACK_CUE_TRIM_LENGTH = 5
 
-    private val DISTANCE_REGEX = Regex(
-        """(\d+(?:\.\d+)?)\s*(公里|千米|米|km(?![a-zA-Z])|m(?![a-zA-Z]))""",
-        RegexOption.IGNORE_CASE,
-    )
+    /** Bounds for filtering candidate turn-arrow bitmaps extracted from notification [RemoteViews]. */
+    private const val MIN_TURN_ICON_PX = 20
+    private const val MAX_TURN_ICON_PX = 512
+    private const val MIN_DRAWABLE_ICON_PX = 24
+    private const val MAX_DRAWABLE_ICON_PX = 256
+    private const val MIN_TURN_ICON_ASPECT = 0.65f
+    private const val MAX_TURN_ICON_ASPECT = 1.55f
 
-    private val TIME_LEFT_REGEX = Regex(
-        """(?:剩余|剩|约)?\s*(\d+)\s*(小时|分钟|分|min|h)""",
-        RegexOption.IGNORE_CASE,
-    )
-
-    private val TURN_SHORT_KEYWORDS = listOf(
-        "左转", "右转", "掉头", "调头", "直行", "靠左", "靠右", "环岛", "出口", "到达",
-    )
-
-    /**
-     * Returns true when [sbn] represents an active turn-by-turn navigation notification.
-     */
-    fun isNavigation(sbn: StatusBarNotification, context: Context? = null): Boolean {
+    /** Returns true when [sbn] represents an active turn-by-turn navigation notification. */
+    fun isNavigation(sbn: StatusBarNotification, context: Context): Boolean {
         val notification = sbn.notification ?: return false
         val isOngoing = (notification.flags and Notification.FLAG_ONGOING_EVENT) != 0 || !sbn.isClearable
         val isNavCategory = notification.category == Notification.CATEGORY_NAVIGATION
@@ -83,47 +164,65 @@ object NavigationNotificationParser {
 
         val texts = collectNotificationTexts(notification, context)
         val actions = notification.actions.orEmpty().mapNotNull { it.title?.toString() }
+        val strings = NavigationLocaleStrings.fromContext(context)
         return looksLikeNavigation(
             packageName = pkg,
             category = notification.category,
             texts = texts,
             actionTitles = actions,
+            strings = strings,
         )
     }
 
-    /** Pure-Kotlin classification helper (unit-tested without Android framework mocks). */
+    /** Returns true when [actionTitle] represents a stop/exit navigation button in the active locale. */
+    fun isStopAction(actionTitle: String, context: Context): Boolean {
+        val keywords = context.resources.getStringArray(R.array.nav_stop_action_keywords)
+        return keywords.any { keyword -> keyword.isNotBlank() && actionTitle.contains(keyword, ignoreCase = true) }
+    }
+
+    /**
+     * Pure-Kotlin classification helper for unit tests. Accepts empty text for Amap only when the
+     * category hints transport or service, since Amap can post a custom-view notification before
+     * its text inflates.
+     */
     internal fun looksLikeNavigation(
         packageName: String,
         category: String?,
         texts: List<String>,
         actionTitles: List<String>,
+        strings: NavigationLocaleStrings,
     ): Boolean {
         if (category == Notification.CATEGORY_NAVIGATION) return true
         val combined = (texts + actionTitles).joinToString(" ").trim()
         if (combined.isEmpty()) {
-            // Amap sometimes posts a minimal custom-view ongoing notification during active nav
-            // before text inflates; only accept empty text if category hints transport/service.
             return packageName == AMAP_PACKAGE &&
                 (category == Notification.CATEGORY_TRANSPORT || category == Notification.CATEGORY_SERVICE)
         }
-        if (NON_NAV_AMAP_KEYWORDS.any { combined.contains(it, ignoreCase = true) } &&
-            !combined.contains("导航中") && !combined.contains("结束导航")
+        val hasActiveOverride = strings.activeOverrideKeywords.any {
+            it.isNotBlank() && combined.contains(it, ignoreCase = true)
+        }
+        if (strings.nonNavKeywords.any { it.isNotBlank() && combined.contains(it, ignoreCase = true) } &&
+            !hasActiveOverride
         ) {
             return false
         }
-        if (actionTitles.any { it.contains("结束导航") || it.contains("退出导航") || it.contains("停止导航") }) {
+        if (actionTitles.any { title ->
+                strings.stopActionKeywords.any { kw -> kw.isNotBlank() && title.contains(kw, ignoreCase = true) }
+            }
+        ) {
             return true
         }
-        return NAV_KEYWORDS.any { combined.contains(it, ignoreCase = true) }
+        return strings.navKeywords.any { it.isNotBlank() && combined.contains(it, ignoreCase = true) }
     }
 
     /**
      * Parses [sbn] into an [ActiveNavigation] snapshot carrying primary instruction, route subtitle,
-     * ultra-concise compact pill cue, optional turn-arrow bitmap, travel mode, and real actions.
+     * concise compact pill cue, optional turn-arrow bitmap, travel mode, and real actions.
      */
     fun parse(sbn: StatusBarNotification, context: Context): ActiveNavigation {
         val notification = sbn.notification
         val extras = notification.extras
+        val strings = NavigationLocaleStrings.fromContext(context)
         val standardTitle = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim()?.takeIf { it.isNotEmpty() }
         val standardText = extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim()?.takeIf { it.isNotEmpty() }
         val standardSub = extras?.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()?.trim()?.takeIf { it.isNotEmpty() }
@@ -145,15 +244,20 @@ object NavigationNotificationParser {
             }
         }
 
-        val title = allLines.firstOrNull() ?: defaultTitleFor(sbn.packageName)
+        val title = allLines.firstOrNull() ?: defaultTitleFor(sbn.packageName, strings)
         val subtitle = allLines.drop(1)
             .filter { it.isNotBlank() && it != title }
             .take(2)
             .joinToString(" · ")
             .takeIf { it.isNotBlank() }
 
-        val compactCue = extractCompactCue(title = title, subtitle = subtitle, allLines = allLines)
-        val mode = detectMode(allLines)
+        val compactCue = extractCompactCue(
+            title = title,
+            subtitle = subtitle,
+            allLines = allLines,
+            strings = strings,
+        )
+        val mode = detectMode(allLines, strings)
 
         val turnIcon = notification.getLargeIcon()?.loadImageBitmapOrNull(context)
             ?: remoteResult?.iconBitmap
@@ -179,73 +283,71 @@ object NavigationNotificationParser {
     }
 
     /**
-     * Distills Amap's full turn-by-turn text into a concise right-side pill cue (similar to iPhone
-     * Dynamic Island navigation), e.g. "200米", "1.2公里", "左转", "剩15分", or "导航中".
+     * Distills full turn-by-turn text into a concise trailing pill cue in preference order:
+     * next-maneuver distance from [title], short turn keyword in [title], distance anywhere in
+     * [allLines], remaining time, or a trimmed fallback snippet.
      */
     internal fun extractCompactCue(
         title: String,
         subtitle: String? = null,
         allLines: List<String> = listOfNotNull(title, subtitle),
+        strings: NavigationLocaleStrings,
     ): String {
         val primary = title.trim()
         val combined = allLines.joinToString(" ")
 
-        // 1. Prefer immediate next-maneuver distance from the primary line (e.g. "前方200米左转" -> "200米").
-        DISTANCE_REGEX.find(primary)?.let { match ->
-            val formatted = formatDistance(match.groupValues[1], match.groupValues[2])
-            if (formatted.length <= 6) return formatted
+        strings.distanceRegex.find(primary)?.let { match ->
+            val formatted = formatDistance(match.groupValues[1], match.groupValues[2], strings)
+            if (formatted.length <= MAX_COMPACT_CUE_LENGTH) return formatted
         }
 
-        // 2. Otherwise check short turn keyword in primary line (e.g. "进入环岛", "前方左转").
-        TURN_SHORT_KEYWORDS.firstOrNull { primary.contains(it) }?.let { return it }
+        strings.turnShortKeywords.firstOrNull { it.isNotBlank() && primary.contains(it, ignoreCase = true) }
+            ?.let { return it }
 
-        // 3. Check distance anywhere in combined text (e.g. when RemoteViews puts distance in a separate TextView).
-        DISTANCE_REGEX.find(combined)?.let { match ->
-            val formatted = formatDistance(match.groupValues[1], match.groupValues[2])
-            if (formatted.length <= 6) return formatted
+        strings.distanceRegex.find(combined)?.let { match ->
+            val formatted = formatDistance(match.groupValues[1], match.groupValues[2], strings)
+            if (formatted.length <= MAX_COMPACT_CUE_LENGTH) return formatted
         }
 
-        // 4. Remaining time (e.g. "剩余15分钟" -> "剩15分").
-        TIME_LEFT_REGEX.find(combined)?.let { match ->
+        strings.timeLeftRegex.find(combined)?.let { match ->
             val num = match.groupValues[1]
-            val unit = match.groupValues[2].lowercase()
-            return when {
-                unit.startsWith("小") || unit == "h" -> "剩${num}时"
-                else -> "剩${num}分"
-            }
+            val unit = match.groupValues[2]
+            val isHour = strings.hourUnits.any { it.equals(unit, ignoreCase = true) }
+            val template = if (isHour) strings.compactTimeHoursTemplate else strings.compactTimeMinutesTemplate
+            return String.format(template, num)
         }
 
-        // 5. Fallback concise snippet.
-        val cleaned = primary.replace(Regex("""^(高德地图|正在导航|导航中)[:：\s-]*"""), "").trim()
+        val cleaned = strings.titlePrefixRegex?.let { primary.replace(it, "") }?.trim() ?: primary
         return when {
-            cleaned.isNotEmpty() && cleaned.length <= 6 -> cleaned
-            cleaned.isNotEmpty() -> cleaned.take(5)
-            else -> "导航中"
+            cleaned.isNotEmpty() && cleaned.length <= MAX_COMPACT_CUE_LENGTH -> cleaned
+            cleaned.isNotEmpty() -> cleaned.take(FALLBACK_CUE_TRIM_LENGTH)
+            else -> strings.compactFallback
         }
     }
 
-    internal fun detectMode(lines: List<String>): NavigationMode {
+    /** Infers [NavigationMode] from [lines] using the locale's travel-mode keyword lists. */
+    internal fun detectMode(lines: List<String>, strings: NavigationLocaleStrings): NavigationMode {
         val text = lines.joinToString(" ")
         return when {
-            text.contains("步行") -> NavigationMode.WALKING
-            text.contains("骑行") || text.contains("自行车") || text.contains("电动车") -> NavigationMode.CYCLING
-            text.contains("驾车") || text.contains("车道") || text.contains("高速") || text.contains("高架") -> NavigationMode.DRIVING
+            strings.walkingModeKeywords.any { it.isNotBlank() && text.contains(it, ignoreCase = true) } -> NavigationMode.WALKING
+            strings.cyclingModeKeywords.any { it.isNotBlank() && text.contains(it, ignoreCase = true) } -> NavigationMode.CYCLING
+            strings.drivingModeKeywords.any { it.isNotBlank() && text.contains(it, ignoreCase = true) } -> NavigationMode.DRIVING
             else -> NavigationMode.DRIVING
         }
     }
 
-    private fun formatDistance(number: String, rawUnit: String): String {
-        val unit = rawUnit.lowercase()
-        return when {
-            unit == "公里" || unit == "千米" || unit == "km" -> "${number}km"
-            else -> "${number}m"
-        }
+    /** Normalises a parsed distance value and unit token into a compact `km` or `m` string. */
+    private fun formatDistance(number: String, rawUnit: String, strings: NavigationLocaleStrings): String {
+        val isKm = strings.kmUnits.any { it.equals(rawUnit, ignoreCase = true) }
+        return if (isKm) "${number}km" else "${number}m"
     }
 
-    private fun defaultTitleFor(packageName: String): String =
-        if (packageName == AMAP_PACKAGE) "高德导航中" else "正在导航"
+    /** Returns the fallback title for [packageName] when the notification carries no text lines. */
+    private fun defaultTitleFor(packageName: String, strings: NavigationLocaleStrings): String =
+        if (packageName == AMAP_PACKAGE) strings.defaultTitleAmap else strings.defaultTitleGeneric
 
-    private fun collectNotificationTexts(notification: Notification, context: Context?): List<String> {
+    /** Collects non-empty text lines from standard notification extras, falling back to [RemoteViews]. */
+    private fun collectNotificationTexts(notification: Notification, context: Context): List<String> {
         val extras = notification.extras
         val list = mutableListOf<String>()
         extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let(list::add)
@@ -253,12 +355,13 @@ object NavigationNotificationParser {
         extras?.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let(list::add)
         extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let(list::add)
         notification.tickerText?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let(list::add)
-        if (list.isEmpty() && context != null) {
+        if (list.isEmpty()) {
             extractFromRemoteViews(notification, context)?.texts?.let(list::addAll)
         }
         return list
     }
 
+    /** Text lines and optional turn-arrow bitmap extracted from an inflated notification [RemoteViews]. */
     private data class RemoteViewsExtracted(
         val texts: List<String>,
         val iconBitmap: ImageBitmap?,
@@ -266,8 +369,8 @@ object NavigationNotificationParser {
 
     /**
      * Safely inflates the notification's own [RemoteViews] (`bigContentView` / `contentView`) in an
-     * offscreen container to extract text and turn-arrow bitmaps when Amap uses custom notification
-     * layouts on Samsung One UI. Fails softly on OEM/resource errors.
+     * offscreen container to extract text and turn-arrow bitmaps when navigation apps use custom
+     * notification layouts. Fails softly on OEM/resource errors.
      */
     private fun extractFromRemoteViews(notification: Notification, context: Context): RemoteViewsExtracted? {
         @Suppress("DEPRECATION")
@@ -284,6 +387,7 @@ object NavigationNotificationParser {
         }.getOrNull()
     }
 
+    /** Walks an inflated [RemoteViews] hierarchy collecting visible text labels and candidate turn icons. */
     private fun traverseView(
         view: View,
         texts: MutableList<String>,
@@ -304,7 +408,10 @@ object NavigationNotificationParser {
                         if (isLikelyTurnIcon(bmp)) {
                             onIconBitmap(bmp.asImageBitmap())
                         }
-                    } else if (drawable != null && drawable.intrinsicWidth in 24..256 && drawable.intrinsicHeight in 24..256) {
+                    } else if (drawable != null &&
+                        drawable.intrinsicWidth in MIN_DRAWABLE_ICON_PX..MAX_DRAWABLE_ICON_PX &&
+                        drawable.intrinsicHeight in MIN_DRAWABLE_ICON_PX..MAX_DRAWABLE_ICON_PX
+                    ) {
                         runCatching { onIconBitmap(drawable.toImageBitmap()) }
                     }
                 }
@@ -317,11 +424,14 @@ object NavigationNotificationParser {
         }
     }
 
+    /** Filters out banners and tiny badges so only square-ish maneuver icons are chosen. */
     private fun isLikelyTurnIcon(bitmap: Bitmap): Boolean {
         val w = bitmap.width
         val h = bitmap.height
-        if (w < 20 || h < 20 || w > 512 || h > 512) return false
+        if (w < MIN_TURN_ICON_PX || h < MIN_TURN_ICON_PX || w > MAX_TURN_ICON_PX || h > MAX_TURN_ICON_PX) {
+            return false
+        }
         val ratio = w.toFloat() / h.toFloat()
-        return ratio in 0.65f..1.55f
+        return ratio in MIN_TURN_ICON_ASPECT..MAX_TURN_ICON_ASPECT
     }
 }

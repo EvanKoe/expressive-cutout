@@ -101,26 +101,22 @@ internal fun samsungNowBarPillPath(left: Float, top: Float, width: Float, height
     return Path().apply {
         moveTo(x0 + capW, y0)
         lineTo(x1 - capW, y0)
-        // Top-right squircle quarter
         cubicTo(
             x1 - capW * cx, y0,
             x1, y0 + r * cy,
             x1, ym,
         )
-        // Bottom-right squircle quarter
         cubicTo(
             x1, y1 - r * cy,
             x1 - capW * cx, y1,
             x1 - capW, y1,
         )
         lineTo(x0 + capW, y1)
-        // Bottom-left squircle quarter
         cubicTo(
             x0 + capW * cx, y1,
             x0, y1 - r * cy,
             x0, ym,
         )
-        // Top-left squircle quarter
         cubicTo(
             x0, y0 + r * cy,
             x0 + capW * cx, y0,
@@ -270,24 +266,19 @@ internal fun samsungSquircleSideArcPath(
     val midOffset = gapPx + thicknessPx / 2f
     val capRadius = (thicknessPx / 2f).coerceAtLeast(0.5f)
 
-    // Sample the left endcap clockwise: bottom shoulder (tStart) -> left midline (1.0) -> top shoulder (tStart).
     val samples = ArrayList<EndcapSample>(halfSteps * 2 + 1)
-    // Bottom half: t from tStart -> 1.0 (excluding 1.0 to avoid duplicate midpoint)
     for (i in 0 until halfSteps) {
         val t = tStart + (1f - tStart) * (i.toFloat() / halfSteps)
         val top = evalTopLeftQuarter(t, capW, r)
         samples.add(EndcapSample(x = top.x, y = pillHeight - top.y, nx = top.nx, ny = -top.ny))
     }
-    // Midline point at t = 1.0
     samples.add(EndcapSample(x = 0f, y = r, nx = -1f, ny = 0f))
-    // Top half: t from 1.0 -> tStart (excluding 1.0)
     for (i in 1..halfSteps) {
         val t = 1f - (1f - tStart) * (i.toFloat() / halfSteps)
         samples.add(evalTopLeftQuarter(t, capW, r))
     }
 
-    // For right side, mirror horizontally and reverse order so the contour still runs clockwise
-    // (top-right shoulder -> right midline -> bottom-right shoulder).
+    // Reverse mirrored right-side samples so both sides wind clockwise for matching cap arcs.
     val ordered = if (isLeft) {
         samples.map { s ->
             EndcapSample(x = pillLeft + s.x, y = pillTop + s.y, nx = s.nx, ny = s.ny)
@@ -322,20 +313,16 @@ internal fun samsungSquircleSideArcPath(
     )
 
     return Path().apply {
-        // Outer offset curve clockwise (first -> last)
         moveTo(first.x + first.nx * outerOffset, first.y + first.ny * outerOffset)
         for (i in 1 until ordered.size) {
             val s = ordered[i]
             lineTo(s.x + s.nx * outerOffset, s.y + s.ny * outerOffset)
         }
-        // Semicircular end cap at `last` (outer -> inner, +180° clockwise)
         arcTo(endCapRect, angleDeg(last.nx, last.ny), 180f, forceMoveTo = false)
-        // Inner offset curve counter-clockwise (last -> first)
         for (i in ordered.lastIndex - 1 downTo 0) {
             val s = ordered[i]
             lineTo(s.x + s.nx * gapPx, s.y + s.ny * gapPx)
         }
-        // Semicircular start cap at `first` (inner -> outer, +180° clockwise)
         arcTo(startCapRect, angleDeg(-first.nx, -first.ny), 180f, forceMoveTo = false)
         close()
     }

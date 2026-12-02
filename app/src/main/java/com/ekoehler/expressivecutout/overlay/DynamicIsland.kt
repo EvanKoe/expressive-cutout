@@ -664,6 +664,9 @@ fun DynamicIsland(
     // A shrink mid-pull restarts the drag detector without a release, so the stretch would stay on the normal pill
     LaunchedEffect(isExpanded) {
         if (!isExpanded && pullStretch.value != 0f) pullStretch.animateTo(0f, motion.boop())
+        if (!isExpanded && dismissOffsetX.value != 0f && !windowSettling) {
+            dismissOffsetX.snapTo(0f)
+        }
     }
 
     LaunchedEffect(replying) { onReplyActiveChange(replying) }
@@ -676,11 +679,13 @@ fun DynamicIsland(
             tapExpanded = false
             replyingTo = null
         }
+        if (collapseTrigger > 0L && dismissOffsetX.value != 0f && !windowSettling) {
+            dismissOffsetX.snapTo(0f)
+        }
     }
 
     // Collapsing mid-swipe would shrink the island while it is translated aside, leaving a stray
     // half-faded pill on the edge of the screen; the timer restarts once it springs back.
-    // In Apple Dynamic Island mode, an expanded card stays open until the user collapses it or its activity ends (T06/T07).
     LaunchedEffect(tapExpanded, forcedExpanded, autoCollapse, autoCollapseMs, replying, confirmingSent, centerInteraction, sliding, appleBehaviourMode) {
         if (!appleBehaviourMode && forcedExpanded == null && tapExpanded && autoCollapse && !replying && !confirmingSent && !sliding) {
             delay(autoCollapseMs)
@@ -1267,8 +1272,7 @@ fun DynamicIsland(
         val outline = appearance.outlineStroke(surfaceColor, surfaceColor)
         val windowStroke = outline.takeIf { windowed }
 
-        // Original Samsung Now Bar stacked-card concentric side arcs: rendered concentrically around
-        // the pill's left/right semicircular endcaps whenever sibling live activities exist in the stack.
+        // Samsung Now Bar stacked-card side arcs
         val arcsAlpha = ((reveal.value / 0.2f).coerceIn(0f, 1f)) * (1f - expandProgress) * hiddenPillAlpha
         if ((samsungLeftArcProgress > 0.01f || samsungRightArcProgress > 0.01f) && arcsAlpha > 0.01f) {
             val arcOverhang = samsungSideArcOverhangDp(collapsed.heightDp).dp
@@ -1385,7 +1389,7 @@ fun DynamicIsland(
                                 if (isExpanded) GestureAction.SHRINK else GestureAction.NONE
                             } else if (isExpanded) expandedSwipeUp else normalSwipeUp,
                             downAction = if (appleBehaviourMode) {
-                                GestureAction.NONE
+                                if (!isExpanded && !isNormalOnly) GestureAction.EXPAND else GestureAction.NONE
                             } else if (isExpanded) expandedSwipeDown else GestureAction.NONE,
                             perform = performGesture,
                             isExpanded = isExpanded,
@@ -1396,8 +1400,12 @@ fun DynamicIsland(
                         .islandSwipeToDismiss(
                             event = shownEvent,
                             forcedExpanded = forcedExpanded,
-                            leftAction = if (isExpanded) expandedSwipeLeft else normalSwipeLeft,
-                            rightAction = if (isExpanded) expandedSwipeRight else normalSwipeRight,
+                            leftAction = if (appleBehaviourMode) {
+                                GestureAction.DISMISS
+                            } else if (isExpanded) expandedSwipeLeft else normalSwipeLeft,
+                            rightAction = if (appleBehaviourMode) {
+                                GestureAction.DISMISS
+                            } else if (isExpanded) expandedSwipeRight else normalSwipeRight,
                             replying = replying,
                             emptyPill = emptyPill,
                             scope = scope,
@@ -1700,8 +1708,6 @@ private fun Modifier.islandTapGestures(
                         boopScale.animateTo(0.96f, motion.boop())
                     }
                 }
-                // Apple Dynamic Island behaviour (DYNAMIC_ISLAND_SPEC Section 7):
-                // long press (~400ms) expands the active live activity; quick tap opens the app.
                 if (appleBehaviourMode && !emptyPill && !isNormalOnly && forcedExpanded == null) {
                     longPressJob = scope.launch {
                         delay(appleLongPressMs.toLong())
@@ -1734,14 +1740,14 @@ private fun Modifier.islandTapGestures(
                 if (canActivate) {
                     onActivate()
                 } else if (!isNormalOnly && forcedExpanded == null) {
-                    // Fallback when an activity has no launch PendingIntent: expand instead of dead tap.
+                    // Expand instead of dropping the tap when the item has no launch intent.
                     tapExpanded.value = true
                 }
             }
         },
         onTap = {
             if (appleBehaviourMode && !emptyPill && !isExpanded) {
-                // Already handled cleanly inside onPress to avoid firing after long-press expansion.
+                // Already handled in onPress so releasing a long-press never fires a second action.
                 return@detectTapGestures
             }
             if (vibrateOnTap) {
@@ -1844,6 +1850,10 @@ private fun Modifier.islandVerticalSwipe(
     }
 }
 
+/** Horizontal drag threshold and visual nudge clamp for cycling Samsung Now Bar stacked cards. */
+private const val SAMSUNG_SWIPE_SWITCH_THRESHOLD_DP = 32
+private const val SAMSUNG_SWIPE_MAX_NUDGE_DP = 24
+
 /**
  * Swipe sideways to dismiss the cutout past [SWIPE_DISMISS_THRESHOLD_DP], which for a notification
  * also clears it from the system. The caller passes the current size's [leftAction] and
@@ -1852,9 +1862,6 @@ private fun Modifier.islandVerticalSwipe(
  * cutout is meant to stay, so a swipe must neither slide it away nor clear the departed
  * notification it still remembers.
  */
-private const val SAMSUNG_SWIPE_SWITCH_THRESHOLD_DP = 32
-private const val SAMSUNG_SWIPE_MAX_NUDGE_DP = 24
-
 private fun Modifier.islandSwipeToDismiss(
     event: IslandEvent?,
     forcedExpanded: Boolean?,
@@ -2627,7 +2634,7 @@ private fun CollapsedContent(
                     .padding(end = (heightDp * 0.16f).dp + trailingInsetDp.dp),
             )
         }
-        // Live navigation cue (e.g. Amap "200m", "1.2km", "左转") updates silently in place from ActiveNavigationBus.
+        // Live navigation cue
         if (event.navigation != null && !isStickToCamera) {
             val liveNav by ActiveNavigationBus.state.collectAsStateWithLifecycle()
             val cue = liveNav?.takeIf { it.packageName == event.navigation.packageName }?.compactCue
@@ -5768,8 +5775,7 @@ internal fun IconBadge(
                 modifier = Modifier.size(iconSize),
             )
 
-            // Art fills the badge: full-bleed edge-to-edge One UI Squircle for 3rd-party app icons
-            // in Samsung Now Bar mode, or 78% inset disc in standard mode / monochrome small icons.
+            // Raster icon badge
             is IslandIcon.Raster -> androidx.compose.foundation.Image(
                 bitmap = icon.bitmap,
                 contentDescription = null,
