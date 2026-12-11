@@ -803,6 +803,12 @@
     <string name="widgets_network_label_side">Text position</string>
     <string name="widgets_network_text">Network text</string>
     <string name="widgets_background_corner_auto">This widget sits next to another widget with a background, so its corners are set automatically.</string>
+    <!-- Speed widget -->
+    <string name="speed_widget_title">Internet speed</string>
+    <string name="speed_widget_color">Speed colour</string>
+    <string name="speed_widget_width">Speed width</string>
+    <string name="speed_widget_weight">Speed weight</string>
+    <string name="speed_widget_size">Speed size</string>
     <string name="save">Save</string>
     <string name="weight">Weight</string>
     <string name="width">Width</string>
