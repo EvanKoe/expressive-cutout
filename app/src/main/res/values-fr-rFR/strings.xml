@@ -780,6 +780,12 @@
     <string name="widgets_network_label_side">Position du texte</string>
     <string name="widgets_network_text">Texte du réseau</string>
     <string name="widgets_background_corner_auto">Ce widget est à côté d’un autre widget avec un fond, ses coins sont donc gérés automatiquement.</string>
+    <!-- Speed widget -->
+    <string name="speed_widget_title">Vitesse Internet</string>
+    <string name="speed_widget_color">Couleur de la vitesse</string>
+    <string name="speed_widget_width">Largeur de la vitesse</string>
+    <string name="speed_widget_weight">Graisse de la vitesse</string>
+    <string name="speed_widget_size">Taille de la vitesse</string>
     <string name="save">Sauvegarder</string>
     <string name="weight">Gras</string>
     <string name="width">Largeur</string>
