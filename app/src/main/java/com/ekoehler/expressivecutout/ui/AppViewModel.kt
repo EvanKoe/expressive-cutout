@@ -190,6 +190,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             initialValue = null,
         )
 
+    /** Fill override of the hotspot connected-device rows; null while loading or when unset. */
+    val hotspotDeviceContainerColor: StateFlow<CutoutColor?> =
+        eventPreferences.hotspotDeviceContainerColor.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null,
+        )
+
+    /** Text colour override of the hotspot connected-device rows; null while loading or when unset. */
+    val hotspotDeviceTextColor: StateFlow<CutoutColor?> =
+        eventPreferences.hotspotDeviceTextColor.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null,
+        )
+
     val shizukuStatus: StateFlow<ShizukuStatus> = ShizukuState.status
 
     /** Per-event colour overrides; absent events follow their default accent (or the dynamic role). */
@@ -416,6 +432,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setHotspotTurnOffColor(color: CutoutColor?) = viewModelScope.launch {
         eventPreferences.setHotspotTurnOffColor(color)
+    }
+
+    fun setHotspotDeviceContainerColor(color: CutoutColor?) = viewModelScope.launch {
+        eventPreferences.setHotspotDeviceContainerColor(color)
+    }
+
+    fun setHotspotDeviceTextColor(color: CutoutColor?) = viewModelScope.launch {
+        eventPreferences.setHotspotDeviceTextColor(color)
     }
 
     fun setHotspotCountStyle(style: UnreadWidget) = viewModelScope.launch {

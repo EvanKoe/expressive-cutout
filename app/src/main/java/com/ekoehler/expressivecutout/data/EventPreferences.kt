@@ -119,6 +119,16 @@ class EventPreferences(private val context: Context) : JsonSerializable {
         CutoutColor.deserialize(prefs[HOTSPOT_TURN_OFF_COLOR_KEY])
     }
 
+    /** Fill of the hotspot card's connected-device rows; null means the default container surface. */
+    val hotspotDeviceContainerColor: Flow<CutoutColor?> = context.eventDataStore.data.map { prefs ->
+        CutoutColor.deserialize(prefs[HOTSPOT_DEVICE_CONTAINER_COLOR_KEY])
+    }
+
+    /** Text colour of the hotspot card's connected-device rows; null means ink readable on the fill. */
+    val hotspotDeviceTextColor: Flow<CutoutColor?> = context.eventDataStore.data.map { prefs ->
+        CutoutColor.deserialize(prefs[HOTSPOT_DEVICE_TEXT_COLOR_KEY])
+    }
+
     /** How the hotspot device count is drawn; absent or unreadable means a silent-counting star. */
     val hotspotCountStyle: Flow<UnreadWidget> = context.eventDataStore.data.map { prefs ->
         parseHotspotStyle(prefs[HOTSPOT_COUNT_STYLE_KEY])
@@ -146,6 +156,8 @@ class EventPreferences(private val context: Context) : JsonSerializable {
             put("hotspotCountEnabled", hotspotCountEnabled.first())
             put("hotspotCountStyle", hotspotCountStyle.first().toJson())
             hotspotTurnOffColor.first()?.let { put("hotspotTurnOffColor", it.serialize()) }
+            hotspotDeviceContainerColor.first()?.let { put("hotspotDeviceContainerColor", it.serialize()) }
+            hotspotDeviceTextColor.first()?.let { put("hotspotDeviceTextColor", it.serialize()) }
         }.toString()
     }
 
@@ -189,6 +201,8 @@ class EventPreferences(private val context: Context) : JsonSerializable {
             if (obj.has("hotspotCountEnabled")) prefs[HOTSPOT_COUNT_ENABLED_KEY] = obj.getBoolean("hotspotCountEnabled")
             obj.optJSONObject("hotspotCountStyle")?.let { prefs[HOTSPOT_COUNT_STYLE_KEY] = it.toString() }
             obj.optString("hotspotTurnOffColor").takeIf { it.isNotEmpty() }?.let { prefs[HOTSPOT_TURN_OFF_COLOR_KEY] = it }
+            obj.optString("hotspotDeviceContainerColor").takeIf { it.isNotEmpty() }?.let { prefs[HOTSPOT_DEVICE_CONTAINER_COLOR_KEY] = it }
+            obj.optString("hotspotDeviceTextColor").takeIf { it.isNotEmpty() }?.let { prefs[HOTSPOT_DEVICE_TEXT_COLOR_KEY] = it }
             if (obj.has("dynamicColor")) prefs[DYNAMIC_COLOR_KEY] = obj.getBoolean("dynamicColor")
             if (obj.has("dynamicColorRole") && !obj.isNull("dynamicColorRole")) {
                 runCatching { DynamicRole.valueOf(obj.optString("dynamicColorRole")) }.getOrNull()
@@ -256,6 +270,16 @@ class EventPreferences(private val context: Context) : JsonSerializable {
         if (color == null) it.remove(HOTSPOT_TURN_OFF_COLOR_KEY) else it[HOTSPOT_TURN_OFF_COLOR_KEY] = color.serialize()
     }
 
+    /** Stores [color] for the connected-device rows' fill, or clears it when null so the default fill applies. */
+    suspend fun setHotspotDeviceContainerColor(color: CutoutColor?) = context.eventDataStore.edit {
+        if (color == null) it.remove(HOTSPOT_DEVICE_CONTAINER_COLOR_KEY) else it[HOTSPOT_DEVICE_CONTAINER_COLOR_KEY] = color.serialize()
+    }
+
+    /** Stores [color] for the connected-device rows' text, or clears it when null so the readable ink applies. */
+    suspend fun setHotspotDeviceTextColor(color: CutoutColor?) = context.eventDataStore.edit {
+        if (color == null) it.remove(HOTSPOT_DEVICE_TEXT_COLOR_KEY) else it[HOTSPOT_DEVICE_TEXT_COLOR_KEY] = color.serialize()
+    }
+
     suspend fun setHotspotCountStyle(style: UnreadWidget) = context.eventDataStore.edit {
         it[HOTSPOT_COUNT_STYLE_KEY] = style.toJson().toString()
     }
@@ -290,6 +314,8 @@ class EventPreferences(private val context: Context) : JsonSerializable {
         val HOTSPOT_COUNT_ENABLED_KEY = booleanPreferencesKey("events_hotspot_count_enabled")
         val HOTSPOT_COUNT_STYLE_KEY = stringPreferencesKey("events_hotspot_count_style")
         val HOTSPOT_TURN_OFF_COLOR_KEY = stringPreferencesKey("events_hotspot_turn_off_color")
+        val HOTSPOT_DEVICE_CONTAINER_COLOR_KEY = stringPreferencesKey("events_hotspot_device_container_color")
+        val HOTSPOT_DEVICE_TEXT_COLOR_KEY = stringPreferencesKey("events_hotspot_device_text_color")
         val DEFAULT_HOTSPOT_STYLE = UnreadWidget(id = "hotspot", shape = UnreadShape.STAR, countSilent = true)
     }
 }

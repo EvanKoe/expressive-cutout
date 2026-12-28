@@ -62,10 +62,12 @@ import com.ekoehler.expressivecutout.data.IconSource
 import com.ekoehler.expressivecutout.overlay.animatedIcon
 import com.ekoehler.expressivecutout.overlay.animationLoopsByDefault
 import com.ekoehler.expressivecutout.overlay.resolve
+import com.ekoehler.expressivecutout.swe.inkOn
 import com.ekoehler.expressivecutout.swe.widgets.BadgeStyleControls
 import com.ekoehler.expressivecutout.system.ShizukuStatus
 import com.ekoehler.expressivecutout.ui.AppViewModel
 import com.ekoehler.expressivecutout.ui.components.ColorPickerCard
+import com.ekoehler.expressivecutout.ui.components.SURFACE_DYNAMIC_ROLES
 import com.ekoehler.expressivecutout.ui.components.groupedShape
 import kotlin.math.roundToInt
 
@@ -91,6 +93,8 @@ internal fun EventDetailScreen(
     val hotspotCountEnabled by viewModel.hotspotCountEnabled.collectAsStateWithLifecycle()
     val hotspotCountStyle by viewModel.hotspotCountStyle.collectAsStateWithLifecycle()
     val hotspotTurnOffColor by viewModel.hotspotTurnOffColor.collectAsStateWithLifecycle()
+    val hotspotDeviceContainerColor by viewModel.hotspotDeviceContainerColor.collectAsStateWithLifecycle()
+    val hotspotDeviceTextColor by viewModel.hotspotDeviceTextColor.collectAsStateWithLifecycle()
     val shizukuStatus by viewModel.shizukuStatus.collectAsStateWithLifecycle()
     val eventColors by viewModel.eventColors.collectAsStateWithLifecycle()
     val behaviour by viewModel.behaviour.collectAsStateWithLifecycle()
@@ -266,6 +270,32 @@ internal fun EventDetailScreen(
                         BadgeStyleControls(
                             widget = hotspotCountStyle,
                             onChange = { viewModel.setHotspotCountStyle(it) },
+                        )
+
+                        // Device row container color
+                        ColorPickerCard(
+                            label = stringResource(R.string.hotspot_device_container_color),
+                            selected = hotspotDeviceContainerColor,
+                            onSelect = { viewModel.setHotspotDeviceContainerColor(it) },
+                            dynamicRoles = SURFACE_DYNAMIC_ROLES,
+                            allowAppIcon = false,
+                            defaultLabel = stringResource(R.string.label_default),
+                            defaultColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            shape = groupedShape(),
+                        )
+
+                        // Device row text color
+                        ColorPickerCard(
+                            label = stringResource(R.string.hotspot_device_text_color),
+                            selected = hotspotDeviceTextColor,
+                            onSelect = { viewModel.setHotspotDeviceTextColor(it) },
+                            dynamicRoles = SURFACE_DYNAMIC_ROLES,
+                            allowAppIcon = false,
+                            defaultLabel = stringResource(R.string.label_default),
+                            defaultColor = inkOn(
+                                hotspotDeviceContainerColor?.resolve() ?: MaterialTheme.colorScheme.surfaceContainerHigh,
+                            ),
+                            shape = groupedShape(),
                         )
 
                         // Turn off button colour

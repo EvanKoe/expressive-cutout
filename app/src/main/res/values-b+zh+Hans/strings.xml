@@ -739,6 +739,8 @@
   <string name="hotspot_count_desc">显示连接到热点的设备数量，并在展开事件时列出这些设备</string>
   <string name="requires_shizuku_access">需要 Shizuku 使用权限</string>
   <string name="requires_shizuku">需要 Shizuku</string>
+  <string name="hotspot_device_container_color">已连接设备背景颜色</string>
+  <string name="hotspot_device_text_color">已连接设备文字颜色</string>
   <string name="hotspot_turn_off_color">关闭按钮颜色</string>
   <string name="hotspot_turn_off">关闭</string>
   <string name="hotspot_turn_off_failed">无法关闭热点</string>
