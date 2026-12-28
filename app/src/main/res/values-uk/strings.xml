@@ -795,6 +795,8 @@
     <string name="hotspot_count_desc">Показувати, скільки пристроїв підключено до вашої точки доступу, і перелічувати їх, коли подію розгорнуто</string>
     <string name="requires_shizuku_access">Потрібен доступ Shizuku</string>
     <string name="requires_shizuku">Потрібен Shizuku</string>
+    <string name="hotspot_device_container_color">Колір фону підключеного пристрою</string>
+    <string name="hotspot_device_text_color">Колір тексту підключеного пристрою</string>
     <string name="hotspot_turn_off_color">Колір кнопки вимкнення</string>
     <string name="hotspot_turn_off">Вимкнути</string>
     <string name="hotspot_turn_off_failed">Не вдалося вимкнути точку доступу</string>

@@ -716,6 +716,8 @@
     <string name="hotspot_count_desc">Hotspot’unuza bağlı cihaz sayısını gösterir ve olay genişletildiğinde listeler</string>
     <string name="requires_shizuku_access">Shizuku erişimi gerekir</string>
     <string name="requires_shizuku">Shizuku gerekir</string>
+    <string name="hotspot_device_container_color">Bağlı cihaz arka plan rengi</string>
+    <string name="hotspot_device_text_color">Bağlı cihaz metin rengi</string>
     <string name="hotspot_turn_off_color">Kapat düğmesi rengi</string>
     <string name="hotspot_turn_off">Kapat</string>
     <string name="hotspot_turn_off_failed">Hotspot kapatılamadı</string>

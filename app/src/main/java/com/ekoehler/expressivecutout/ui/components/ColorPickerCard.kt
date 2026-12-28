@@ -75,6 +75,23 @@ private val DEFAULT_DYNAMIC_ROLES = listOf(
 )
 
 /**
+ * [DEFAULT_DYNAMIC_ROLES] followed by the neutral surface tiers from lowest to highest — first the ones that
+ * follow the phone's theme, then the always-dark ones — for backgrounds that sit on a surface.
+ */
+internal val SURFACE_DYNAMIC_ROLES: List<DynamicRole> = DEFAULT_DYNAMIC_ROLES + listOf(
+    DynamicRole.SURFACE_CONTAINER_LOWEST,
+    DynamicRole.SURFACE_CONTAINER_LOW,
+    DynamicRole.SURFACE_CONTAINER,
+    DynamicRole.SURFACE_CONTAINER_HIGH,
+    DynamicRole.SURFACE_CONTAINER_HIGHEST,
+    DynamicRole.SURFACE_CONTAINER_LOWEST_DARK,
+    DynamicRole.SURFACE_CONTAINER_LOW_DARK,
+    DynamicRole.SURFACE_CONTAINER_DARK,
+    DynamicRole.SURFACE_CONTAINER_HIGH_DARK,
+    DynamicRole.SURFACE_CONTAINER_HIGHEST_DARK,
+)
+
+/**
  * This is a card component with a list of predefined and dynamic colors
  */
 @Composable
