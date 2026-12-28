@@ -3664,17 +3664,19 @@ private fun ExpandedContent(
             if (hotspotCard != null) {
                 // Connected devices
                 if (hotspot.clients.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    val deviceFill = hotspotCard.deviceContainerColor?.resolve() ?: MaterialTheme.colorScheme.surfaceContainerHigh
+                    val deviceInk = hotspotCard.deviceTextColor?.resolve() ?: inkOn(deviceFill)
                     hotspot.clients.forEachIndexed { index, mac ->
                         Text(
                             text = mac,
-                            color = LocalContentColor.current,
+                            color = deviceInk,
                             fontSize = 15.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(
-                                    MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    deviceFill,
                                     groupedShape(isFirst = index == 0, isLast = index == hotspot.clients.lastIndex),
                                 )
                                 .padding(horizontal = 16.dp, vertical = 14.dp),

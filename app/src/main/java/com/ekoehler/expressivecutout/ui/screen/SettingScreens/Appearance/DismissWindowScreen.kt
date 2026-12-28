@@ -55,7 +55,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ekoehler.expressivecutout.R
 import com.ekoehler.expressivecutout.data.AppearanceSettings
 import com.ekoehler.expressivecutout.data.CutoutColor
-import com.ekoehler.expressivecutout.data.DynamicRole
 import com.ekoehler.expressivecutout.data.IconSource
 import com.ekoehler.expressivecutout.data.IslandDimensions
 import com.ekoehler.expressivecutout.overlay.DismissBackdrop
@@ -68,6 +67,7 @@ import com.ekoehler.expressivecutout.ui.AppViewModel
 import com.ekoehler.expressivecutout.ui.components.ColorPickerCard
 import com.ekoehler.expressivecutout.ui.components.MaterialCard
 import com.ekoehler.expressivecutout.ui.components.PageTitle
+import com.ekoehler.expressivecutout.ui.components.SURFACE_DYNAMIC_ROLES
 import com.ekoehler.expressivecutout.ui.components.groupedShape
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -89,31 +89,6 @@ private const val REVEAL_MS = 280
 
 /** The content fades over this, offset from the resize so it never shows up squashed. */
 private const val REVEAL_FADE_MS = 180
-
-/**
- * The dynamic roles the dismiss backdrop offers: the three accents, their ink colours, then the neutral surface tiers
- * from lowest to highest — first the ones that follow the phone's theme, then the always-dark ones,
- * which is what a panel sitting behind a dark island usually wants on a light home screen.
- */
-private val BACKDROP_DYNAMIC_ROLES = listOf(
-    DynamicRole.PRIMARY,
-    DynamicRole.SECONDARY,
-    DynamicRole.TERTIARY,
-    DynamicRole.ON_PRIMARY,
-    DynamicRole.ON_SECONDARY,
-    DynamicRole.ON_TERTIARY,
-    DynamicRole.ON_SURFACE,
-    DynamicRole.SURFACE_CONTAINER_LOWEST,
-    DynamicRole.SURFACE_CONTAINER_LOW,
-    DynamicRole.SURFACE_CONTAINER,
-    DynamicRole.SURFACE_CONTAINER_HIGH,
-    DynamicRole.SURFACE_CONTAINER_HIGHEST,
-    DynamicRole.SURFACE_CONTAINER_LOWEST_DARK,
-    DynamicRole.SURFACE_CONTAINER_LOW_DARK,
-    DynamicRole.SURFACE_CONTAINER_DARK,
-    DynamicRole.SURFACE_CONTAINER_HIGH_DARK,
-    DynamicRole.SURFACE_CONTAINER_HIGHEST_DARK,
-)
 
 /**
  * "Dismiss inside a window" screen (reached from the Appearance screen). A swipe can either carry
@@ -240,7 +215,7 @@ internal fun DismissWindowScreen(
                     selected = appearance.dismissBackdropColor,
                     onSelect = viewModel::setDismissBackdropColor,
                     defaultLabel = stringResource(R.string.label_default),
-                    dynamicRoles = BACKDROP_DYNAMIC_ROLES,
+                    dynamicRoles = SURFACE_DYNAMIC_ROLES,
                     shape = groupedShape(),
                     allowAppIcon = true,
                 )

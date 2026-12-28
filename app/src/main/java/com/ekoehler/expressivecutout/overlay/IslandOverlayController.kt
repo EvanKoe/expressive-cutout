@@ -1053,15 +1053,17 @@ class IslandOverlayController(private val context: Context) {
         }
     }
 
-    /** Mirrors the hotspot count and Turn-off colour options into [hotspotCard] and tells [HotspotClients] whether to poll. */
+    /** Mirrors the hotspot count, Turn-off and connected-device colour options into [hotspotCard] and tells [HotspotClients] whether to poll. */
     private fun observeHotspotCard() = scope.launch {
         combine(
             eventPreferences.hotspotCountEnabled,
             eventPreferences.hotspotCountStyle,
             eventPreferences.hotspotTurnOffColor,
-        ) { enabled, style, color ->
+            eventPreferences.hotspotDeviceContainerColor,
+            eventPreferences.hotspotDeviceTextColor,
+        ) { enabled, style, color, deviceContainer, deviceText ->
             HotspotClients.setEnabled(enabled)
-            HotspotCard(style.takeIf { enabled }, color)
+            HotspotCard(style.takeIf { enabled }, color, deviceContainer, deviceText)
         }.collect { hotspotCard = it }
     }
 
