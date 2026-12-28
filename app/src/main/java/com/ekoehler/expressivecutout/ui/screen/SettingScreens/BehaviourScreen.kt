@@ -103,6 +103,10 @@ internal fun BehaviourScreen(
         mutableStateOf(behaviour.expandedCollapseSeconds.toFloat())
     }
 
+    var cooldownSeconds by remember(behaviour.notificationCooldownSeconds) {
+        mutableStateOf(behaviour.notificationCooldownSeconds.toFloat())
+    }
+
     val haptics = LocalHapticFeedback.current
 
     Column(
@@ -293,6 +297,21 @@ internal fun BehaviourScreen(
             description = stringResource(R.string.behaviour_alertOnNotif_desc),
             checked = behaviour.alertOnNotification,
             onCheckedChange = viewModel::setAlertOnNotification,
+        )
+        // Notification cooldown
+        BehaviourSliderRow(
+            shape = groupedShape(isFirst = false, isLast = false),
+            label = stringResource(R.string.behaviour_notifCooldown_title),
+            valueText = if (cooldownSeconds.roundToInt() == 0) {
+                stringResource(R.string.behaviour_notifCooldown_off)
+            } else {
+                "${cooldownSeconds.roundToInt()} s"
+            },
+            value = cooldownSeconds,
+            valueRange = BehaviourSettings.MIN_NOTIFICATION_COOLDOWN_SECONDS.toFloat()..
+                BehaviourSettings.MAX_NOTIFICATION_COOLDOWN_SECONDS.toFloat(),
+            onValueChange = { cooldownSeconds = it },
+            onCommit = { viewModel.setNotificationCooldownSeconds(cooldownSeconds.roundToInt()) },
         )
         // Display while Do Not Disturb
         SettingsToggleCard(
