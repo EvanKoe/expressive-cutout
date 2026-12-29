@@ -522,8 +522,6 @@
     <string name="behaviour_apple_rules_gestures">Gestures: Tap opens the active app (or expands if there is no launch action); long-press or swipe down expands details &amp; controls; tap outside or swipe up collapses; swipe sideways dismisses.</string>
     <string name="behaviour_apple_long_press_label">Long-press expand delay</string>
     <string name="behaviour_apple_debounce_label">Primary switch debounce</string>
-    <string name="behaviour_amap_summary_title">Amap navigation optimised for Samsung</string>
-    <string name="behaviour_amap_summary_desc">Supports driving, walking, and cycling live navigation notifications with automatic foreground hide and silent in-place distance updates.</string>
     <string name="behaviour_amap_nav_title">Amap live navigation</string>
     <string name="behaviour_amap_nav_desc">Surface Amap driving, walking, and cycling navigation on the island with turn arrow and compact distance cue.</string>
     <string name="behaviour_amap_hide_fg_title">Auto-hide while Amap is open</string>

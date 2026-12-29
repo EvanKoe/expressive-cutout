@@ -478,8 +478,6 @@
   <string name="behaviour_apple_rules_gestures">手势：轻触直接打开对应应用（无跳转动作时展开）；长按或下滑展开完整卡片与按钮；点外部或上滑收起卡片；左右滑动关闭。</string>
   <string name="behaviour_apple_long_press_label">长按展开时长</string>
   <string name="behaviour_apple_debounce_label">主岛切换防抖</string>
-  <string name="behaviour_amap_summary_title">已针对三星优化高德地图导航</string>
-  <string name="behaviour_amap_summary_desc">支持驾车、步行、骑行实时导航上岛：自动识别高德常驻通知、前台自动避让、切后台立刻上岛并原地静默刷新距离。</string>
   <string name="behaviour_amap_nav_title">高德地图实时导航</string>
   <string name="behaviour_amap_nav_desc">在灵动岛上实时展示高德驾车、步行、骑行导航的转向图标与剩余距离提示。</string>
   <string name="behaviour_amap_hide_fg_title">高德在前台时自动隐藏</string>
