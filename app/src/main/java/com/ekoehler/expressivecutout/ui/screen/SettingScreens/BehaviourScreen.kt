@@ -393,6 +393,14 @@ internal fun AppleBehaviourScreen(
             checked = behaviour.vibrateOnTap,
             onCheckedChange = viewModel::setVibrateOnTap,
         )
+
+        // Notification cooldown
+        NotificationCooldownRow(
+            cooldownSeconds = behaviour.notificationCooldownSeconds,
+            onCommit = viewModel::setNotificationCooldownSeconds,
+        )
+
+        // Display while Do Not Disturb
         SettingsToggleCard(
             shape = groupedShape(isFirst = false, isLast = true),
             title = stringResource(R.string.behaviour_displayWhileDnd_title),
@@ -439,10 +447,6 @@ internal fun LegacyBehaviourScreen(
 
     var seconds by remember(behaviour.expandedCollapseSeconds) {
         mutableStateOf(behaviour.expandedCollapseSeconds.toFloat())
-    }
-
-    var cooldownSeconds by remember(behaviour.notificationCooldownSeconds) {
-        mutableStateOf(behaviour.notificationCooldownSeconds.toFloat())
     }
 
     val haptics = LocalHapticFeedback.current
@@ -665,19 +669,9 @@ internal fun LegacyBehaviourScreen(
             onCheckedChange = viewModel::setAlertOnNotification,
         )
         // Notification cooldown
-        BehaviourSliderRow(
-            shape = groupedShape(isFirst = false, isLast = false),
-            label = stringResource(R.string.behaviour_notifCooldown_title),
-            valueText = if (cooldownSeconds.roundToInt() == 0) {
-                stringResource(R.string.behaviour_notifCooldown_off)
-            } else {
-                "${cooldownSeconds.roundToInt()} s"
-            },
-            value = cooldownSeconds,
-            valueRange = BehaviourSettings.MIN_NOTIFICATION_COOLDOWN_SECONDS.toFloat()..
-                BehaviourSettings.MAX_NOTIFICATION_COOLDOWN_SECONDS.toFloat(),
-            onValueChange = { cooldownSeconds = it },
-            onCommit = { viewModel.setNotificationCooldownSeconds(cooldownSeconds.roundToInt()) },
+        NotificationCooldownRow(
+            cooldownSeconds = behaviour.notificationCooldownSeconds,
+            onCommit = viewModel::setNotificationCooldownSeconds,
         )
         // Display while Do Not Disturb
         SettingsToggleCard(
@@ -690,7 +684,28 @@ internal fun LegacyBehaviourScreen(
     }
 }
 
-/** Card wrapper around [AdjustableSlider] used for timing sliders on the Apple behaviour screen. */
+/** The per-app notification cooldown slider, shared by both behaviour screens since the setting applies to both modes. */
+@Composable
+private fun NotificationCooldownRow(cooldownSeconds: Int, onCommit: (Int) -> Unit) {
+    var seconds by remember(cooldownSeconds) { mutableStateOf(cooldownSeconds.toFloat()) }
+
+    BehaviourSliderRow(
+        shape = groupedShape(isFirst = false, isLast = false),
+        label = stringResource(R.string.behaviour_notifCooldown_title),
+        valueText = if (seconds.roundToInt() == 0) {
+            stringResource(R.string.behaviour_notifCooldown_off)
+        } else {
+            "${seconds.roundToInt()} s"
+        },
+        value = seconds,
+        valueRange = BehaviourSettings.MIN_NOTIFICATION_COOLDOWN_SECONDS.toFloat()..
+            BehaviourSettings.MAX_NOTIFICATION_COOLDOWN_SECONDS.toFloat(),
+        onValueChange = { seconds = it },
+        onCommit = { onCommit(seconds.roundToInt()) },
+    )
+}
+
+/** Card wrapper around [AdjustableSlider] used for timing sliders on the behaviour screens. */
 @Composable
 private fun BehaviourSliderRow(
     shape: Shape,
