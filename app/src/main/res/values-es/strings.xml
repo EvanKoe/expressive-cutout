@@ -277,6 +277,11 @@
     <string name="appearance_dismiss_corners_follow">Seguir las esquinas propias del recorte</string>
     <string name="appearance_prefer_dynamic_icon_color_title">Iconos de notificación monocromáticos</string>
     <string name="appearance_prefer_dynamic_icon_color_desc">Mostrar un icono de un solo color según el color de abajo. Si está desactivado, se mostrará el icono a todo color de la app o la foto de contacto</string>
+    <string name="appearance_progress_bar_icon_title">Icono de la barra de progreso</string>
+    <string name="appearance_progress_bar_icon_notification">Icono de la notificación</string>
+    <string name="appearance_progress_bar_icon_notification_desc">Mostrar el icono incluido en la notificación, como una flecha de descarga</string>
+    <string name="appearance_progress_bar_icon_app">Icono de la app</string>
+    <string name="appearance_progress_bar_icon_app_desc">Mostrar el icono de la app que envió la notificación</string>
     <string name="appearance_show_full_notification_text_title">Mostrar el texto completo de la notificación</string>
     <string name="appearance_show_full_notification_text_desc">Ampliar la altura de la isla de forma dinámica para mostrar todas las líneas del texto de la notificación.</string>
     <string name="appearance_stroke_width">Ancho del contorno</string>

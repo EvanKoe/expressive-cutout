@@ -22,6 +22,7 @@ import com.ekoehler.expressivecutout.data.AppPreferences
 import com.ekoehler.expressivecutout.data.AppearancePreferences
 import com.ekoehler.expressivecutout.data.AppearanceSettings
 import com.ekoehler.expressivecutout.data.ReplyInputStyle
+import com.ekoehler.expressivecutout.data.ProgressBarIcon
 import com.ekoehler.expressivecutout.data.SentAlignment
 import com.ekoehler.expressivecutout.data.BehaviourPreferences
 import com.ekoehler.expressivecutout.data.BehaviourSettings
@@ -1195,6 +1196,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setPreferDynamicIconColor(enabled: Boolean) = viewModelScope.launch {
         appearancePreferences.setPreferDynamicIconColor(enabled)
+    }
+
+    fun setProgressBarIcon(icon: ProgressBarIcon) = viewModelScope.launch {
+        appearancePreferences.setProgressBarIcon(icon)
     }
 
     fun setStrokeWidth(widthDp: Int) = viewModelScope.launch {

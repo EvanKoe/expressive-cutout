@@ -293,6 +293,11 @@
     <string name="appearance_dismiss_corners_follow">Як у самого вирізу</string>
     <string name="appearance_prefer_dynamic_icon_color_title">Монохромні значки сповіщень</string>
     <string name="appearance_prefer_dynamic_icon_color_desc">Показувати одноколірний значок, що відповідає кольору нижче. Коли вимкнено, показується повнокольоровий значок застосунку або фото контакту</string>
+    <string name="appearance_progress_bar_icon_title">Значок індикатора прогресу</string>
+    <string name="appearance_progress_bar_icon_notification">Значок сповіщення</string>
+    <string name="appearance_progress_bar_icon_notification_desc">Показувати значок зі сповіщення, наприклад стрілку завантаження</string>
+    <string name="appearance_progress_bar_icon_app">Значок застосунку</string>
+    <string name="appearance_progress_bar_icon_app_desc">Показувати значок застосунку, який надіслав сповіщення</string>
     <string name="appearance_show_full_notification_text_title">Показувати повний текст сповіщення</string>
     <string name="appearance_show_full_notification_text_desc">Динамічно збільшувати висоту острова, щоб показати всі рядки тексту сповіщення.</string>
     <string name="appearance_stroke_width">Товщина контуру</string>
