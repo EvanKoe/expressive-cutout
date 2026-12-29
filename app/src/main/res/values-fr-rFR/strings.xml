@@ -758,6 +758,8 @@
     <string name="behaviour_dismissNotifs_desc">Masque les nouvelles notifications du volet tant que l’île les affiche. Ignorez-en une et elle rejoint le volet quand l’île disparaît : rien n’est perdu</string>
     <string name="behaviour_displayWhileDnd_title">Afficher en mode Ne pas déranger</string>
     <string name="behaviour_displayWhileDnd_desc">Afficher les notifications même quand le mode Ne pas déranger est activé</string>
+    <string name="behaviour_notifCooldown_title">Délai entre notifications par appli</string>
+    <string name="behaviour_notifCooldown_off">Désactivé</string>
     <string name="behaviour_alertOnNotif_title">Vibrer/sonner à la notification</string>
     <string name="behaviour_alertOnNotif_desc">Vibre ou sonne à l’arrivée d’une notification, selon le mode sonnerie de l’appareil. Utile si vous avez désactivé les notifications en pop-up d’Android</string>
     <string name="statusbar_preview_time">2:34</string>

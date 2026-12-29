@@ -147,6 +147,8 @@ data class BehaviourSettings(
     val dismissNotifications: Boolean = DEFAULT_DISMISS_NOTIFICATIONS,
     val displayWhileDnd: Boolean = DEFAULT_DISPLAY_WHILE_DND,
     val alertOnNotification: Boolean = DEFAULT_ALERT_ON_NOTIFICATION,
+    /** Seconds during which further notifications from the same app get no pill; 0 turns it off. */
+    val notificationCooldownSeconds: Int = DEFAULT_NOTIFICATION_COOLDOWN_SECONDS,
     val splitIslandEnabled: Boolean = DEFAULT_SPLIT_ISLAND_ENABLED,
     val satellitePosition: SatellitePosition = DEFAULT_SATELLITE_POSITION,
 ) {
@@ -215,6 +217,11 @@ data class BehaviourSettings(
         const val DEFAULT_DISMISS_NOTIFICATIONS = false
         const val DEFAULT_DISPLAY_WHILE_DND = false
         const val DEFAULT_ALERT_ON_NOTIFICATION = false
+
+        /** Bounds of the per-app notification cooldown, in seconds. Zero means no cooldown. */
+        const val DEFAULT_NOTIFICATION_COOLDOWN_SECONDS = 0
+        const val MIN_NOTIFICATION_COOLDOWN_SECONDS = 0
+        const val MAX_NOTIFICATION_COOLDOWN_SECONDS = 30
     }
 }
 
@@ -327,6 +334,8 @@ class BehaviourPreferences(private val context: Context) : JsonSerializable {
             displayWhileDnd = prefs[DISPLAY_WHILE_DND] ?: BehaviourSettings.DEFAULT_DISPLAY_WHILE_DND,
             /** If enabled, the island rings/vibrates itself when a new notification surfaces */
             alertOnNotification = prefs[ALERT_ON_NOTIFICATION] ?: BehaviourSettings.DEFAULT_ALERT_ON_NOTIFICATION,
+            notificationCooldownSeconds = (prefs[NOTIFICATION_COOLDOWN_SECONDS] ?: BehaviourSettings.DEFAULT_NOTIFICATION_COOLDOWN_SECONDS)
+                .coerceIn(BehaviourSettings.MIN_NOTIFICATION_COOLDOWN_SECONDS, BehaviourSettings.MAX_NOTIFICATION_COOLDOWN_SECONDS),
             /** If enabled, a displaced event stays visible in a satellite bubble beside the pill */
             splitIslandEnabled = prefs[SPLIT_ISLAND_ENABLED] ?: BehaviourSettings.DEFAULT_SPLIT_ISLAND_ENABLED,
             satellitePosition = prefs[SATELLITE_POSITION]
@@ -399,6 +408,7 @@ class BehaviourPreferences(private val context: Context) : JsonSerializable {
             put("dismissNotifications", s.dismissNotifications)
             put("displayWhileDnd", s.displayWhileDnd)
             put("alertOnNotification", s.alertOnNotification)
+            put("notificationCooldownSeconds", s.notificationCooldownSeconds)
             put("splitIslandEnabled", s.splitIslandEnabled)
             put("satellitePosition", s.satellitePosition.name)
         }.toString()
@@ -482,6 +492,8 @@ class BehaviourPreferences(private val context: Context) : JsonSerializable {
             if (obj.has("dismissNotifications")) it[DISMISS_NOTIFICATIONS] = obj.getBoolean("dismissNotifications")
             if (obj.has("displayWhileDnd")) it[DISPLAY_WHILE_DND] = obj.getBoolean("displayWhileDnd")
             if (obj.has("alertOnNotification")) it[ALERT_ON_NOTIFICATION] = obj.getBoolean("alertOnNotification")
+            if (obj.has("notificationCooldownSeconds")) it[NOTIFICATION_COOLDOWN_SECONDS] = obj.getInt("notificationCooldownSeconds")
+                .coerceIn(BehaviourSettings.MIN_NOTIFICATION_COOLDOWN_SECONDS, BehaviourSettings.MAX_NOTIFICATION_COOLDOWN_SECONDS)
         }
     }
 
@@ -749,6 +761,14 @@ class BehaviourPreferences(private val context: Context) : JsonSerializable {
         it[ALERT_ON_NOTIFICATION] = enabled
     }
 
+    /** Set the per-app notification cooldown, clamped to its bounds. Zero turns it off. */
+    suspend fun setNotificationCooldownSeconds(seconds: Int) = context.behaviourDataStore.edit {
+        it[NOTIFICATION_COOLDOWN_SECONDS] = seconds.coerceIn(
+            BehaviourSettings.MIN_NOTIFICATION_COOLDOWN_SECONDS,
+            BehaviourSettings.MAX_NOTIFICATION_COOLDOWN_SECONDS,
+        )
+    }
+
     private companion object {
         val BEHAVIOUR_MODE = stringPreferencesKey("behaviour_mode")
         val AMAP_NAVIGATION_ENABLED = booleanPreferencesKey("amap_navigation_enabled")
@@ -801,6 +821,7 @@ class BehaviourPreferences(private val context: Context) : JsonSerializable {
         val DISMISS_NOTIFICATIONS = booleanPreferencesKey("dismiss_notifications")
         val DISPLAY_WHILE_DND = booleanPreferencesKey("display_while_dnd")
         val ALERT_ON_NOTIFICATION = booleanPreferencesKey("alert_on_notification")
+        val NOTIFICATION_COOLDOWN_SECONDS = intPreferencesKey("notification_cooldown_seconds")
         val SPLIT_ISLAND_ENABLED = booleanPreferencesKey("split_island_enabled")
         val SATELLITE_POSITION = stringPreferencesKey("satellite_position")
     }

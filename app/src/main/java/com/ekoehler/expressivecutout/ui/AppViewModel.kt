@@ -1342,4 +1342,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun setAlertOnNotification(enabled: Boolean) = viewModelScope.launch {
         behaviourPreferences.setAlertOnNotification(enabled)
     }
+
+    fun setNotificationCooldownSeconds(seconds: Int) = viewModelScope.launch {
+        behaviourPreferences.setNotificationCooldownSeconds(seconds)
+    }
 }

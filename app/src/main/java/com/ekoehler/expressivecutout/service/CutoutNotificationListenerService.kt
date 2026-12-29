@@ -138,6 +138,19 @@ class CutoutNotificationListenerService : NotificationListenerService() {
     private var alertOnNotification = BehaviourSettings.DEFAULT_ALERT_ON_NOTIFICATION
 
     /**
+     * Mirror of BehaviourSettings.notificationCooldownSeconds in milliseconds, cached alongside
+     * [dismissNotifications] and for the same reason. Zero means no cooldown. Main-thread only.
+     */
+    private var notificationCooldownMs = BehaviourSettings.DEFAULT_NOTIFICATION_COOLDOWN_SECONDS * 1_000L
+
+    /**
+     * Package names mapped to the elapsed-realtime until which that app gets no further pill, so a
+     * burst from one app (a busy group chat) shows once and the rest go straight to the shade.
+     * Main-thread only, like the maps below.
+     */
+    private val cooldownUntil = LinkedHashMap<String, Long>()
+
+    /**
      * Keys currently held out of the shade because the island is showing them, mapped to the
      * elapsed-realtime at which the hold expires on its own. Timestamped rather than a bare set
      * because notification keys are recycled: an entry that outlived its window must not swallow
@@ -276,6 +289,7 @@ class CutoutNotificationListenerService : NotificationListenerService() {
                     dismissNotifications = settings.dismissNotifications
                     displayWhileDnd = settings.displayWhileDnd
                     alertOnNotification = settings.alertOnNotification
+                    notificationCooldownMs = settings.notificationCooldownSeconds * 1_000L
                 }
         }
     }
@@ -646,6 +660,13 @@ class CutoutNotificationListenerService : NotificationListenerService() {
             return
         }
 
+        // Returns before the hold on purpose, so a notification the cooldown skips stays in the shade
+        val coolsDown = notificationCooldownMs > 0 && progress == null
+        val now = SystemClock.elapsedRealtime()
+        if (coolsDown && (cooldownUntil[notification.packageName] ?: 0L) > now) {
+            return
+        }
+
         val isSilent = isSilentNotification(notification, rankingMap)
         val islandEvent = CutoutSignal.Notification(
             packageName = notification.packageName,
@@ -664,6 +685,7 @@ class CutoutNotificationListenerService : NotificationListenerService() {
 
         IslandEventBus.emit(islandEvent)
         rememberShown(notification.key, fingerprint)
+        if (coolsDown) cooldownUntil.track(notification.packageName, now + notificationCooldownMs)
 
         // Ring/buzz for the surfacing notification when the user made the island their alert. Skips
         // progress notifications: they re-post on every step and would buzz the whole way through a
