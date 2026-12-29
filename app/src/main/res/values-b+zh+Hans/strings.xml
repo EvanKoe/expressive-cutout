@@ -81,7 +81,7 @@
   <string name="status_needed">点按开启</string>
   <string name="action_send_test">发送测试通知</string>
   <string name="action_send_test_multiline">发送多行测试通知</string>
-  <string name="action_send_test_progress">发送进度测试通知</string>
+  <string name="action_send_test_progress">发送进度通知</string>
   <string name="action_send_test_plain">发送无按钮测试通知</string>
   <string name="test_notification_title">测试通知</string>
   <string name="test_notification_text">展开灵动岛，试试下方的按钮。</string>

@@ -86,7 +86,7 @@
     <string name="status_needed">Appuyez pour activer</string>
     <string name="action_send_test">Envoyer une notification de test</string>
     <string name="action_send_test_multiline">Envoyer une notification de test multiligne</string>
-    <string name="action_send_test_progress">Envoyer une notification de test avec barre de chargement</string>
+    <string name="action_send_test_progress">Envoyer une notification de progression</string>
     <string name="action_send_test_plain">Envoyer une notification de test sans boutons</string>
     <string name="test_notification_title">Notification de test</string>
     <string name="test_notification_text">Déployez l’île et essayez les boutons ci-dessous.</string>

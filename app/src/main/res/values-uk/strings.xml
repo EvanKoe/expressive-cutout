@@ -86,7 +86,7 @@
     <string name="status_needed">Торкніться, щоб увімкнути</string>
     <string name="action_send_test">Надіслати тестове сповіщення</string>
     <string name="action_send_test_multiline">Надіслати багаторядкове тестове сповіщення</string>
-    <string name="action_send_test_progress">Надіслати тестове сповіщення з прогресом</string>
+    <string name="action_send_test_progress">Надіслати сповіщення з прогресом</string>
     <string name="action_send_test_plain">Надіслати тестове сповіщення без кнопок</string>
     <string name="test_notification_title">Тестове сповіщення</string>
     <string name="test_notification_text">Розгорніть острів і спробуйте кнопки нижче.</string>
