@@ -2426,6 +2426,8 @@ class IslandOverlayController(private val context: Context) {
      * [currentEvent] and there is no second notion of "which event is open". The bubble is hidden
      * while expanded, so the swap is never seen, and [restoreSlots] puts both back on collapse —
      * from the user's side neither one ever moved, and neither is lost.
+     *
+     * In Apple mode the engine owns both slots, so it is asked to expand the bubble's activity instead.
      */
     private fun onSatellitePromote() {
         val bubble = satelliteEvent.value ?: return
@@ -2433,6 +2435,11 @@ class IslandOverlayController(private val context: Context) {
         // instead, exactly as it would on the pill, and the island is left alone.
         if (bubble.normalOnly) {
             bubble.contentIntent?.let { sendPendingIntent(it) }
+            return
+        }
+        if (isAppleMode) {
+            appleState.activities.values.firstOrNull { it.event.id == bubble.id }
+                ?.let { dispatchApple(AppleEngineEvent.Expand(it.id, SystemClock.elapsedRealtime())) }
             return
         }
         val bubbleDeadline = satelliteDeadlineMs
@@ -2848,7 +2855,8 @@ class IslandOverlayController(private val context: Context) {
                 val target = vm.expanded?.event ?: vm.expandedTransient?.event
                 forcedExpanded.value = null
                 expanded = true
-                currentEvent.value = target
+                // The composable's open state restarts with each event id, so it has to start open here
+                currentEvent.value = target?.copy(initiallyExpanded = true)
                 syncWindowSize()
             }
             AppleIslandPresentation.TRANSIENT -> {
