@@ -157,8 +157,12 @@ class StatusBarPreferences(private val context: Context) : JsonSerializable {
         legacyKey: Preferences.Key<Boolean>,
     ): StatusBarHideMode {
         val stored = this[modeKey]?.let { runCatching { StatusBarHideMode.valueOf(it) }.getOrNull() }
-        if (stored != null) return stored
-        if (this[LEGACY_AUTO_HIDE] == true) return StatusBarHideMode.AUTO
+        if (stored != null) {
+            return stored
+        }
+        if (this[LEGACY_AUTO_HIDE] == true) {
+            return StatusBarHideMode.AUTO
+        }
         return if (this[legacyKey] == true) StatusBarHideMode.ALWAYS else StatusBarHideMode.OFF
     }
 

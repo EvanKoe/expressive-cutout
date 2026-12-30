@@ -61,7 +61,9 @@ fun BackNavBar(
     )
 
     LaunchedEffect(pressed) {
-        if (pressed) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (pressed) {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
     }
 
     Surface(

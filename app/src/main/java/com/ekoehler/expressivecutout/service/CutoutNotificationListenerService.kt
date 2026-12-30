@@ -247,7 +247,9 @@ class CutoutNotificationListenerService : NotificationListenerService() {
      * [MainActivity] watches to know a rebind is needed.
      */
     override fun onListenerDisconnected() {
-        if (instance === this) instance = null
+        if (instance === this) {
+            instance = null
+        }
         _bound.value = false
         _unreadCounts.value = UnreadCounts()
         currentNavigationKey = null
@@ -259,14 +261,18 @@ class CutoutNotificationListenerService : NotificationListenerService() {
      * effects mute.
      */
     override fun onDestroy() {
-        if (instance === this) instance = null
+        if (instance === this) {
+            instance = null
+        }
         _bound.value = false
         _unreadCounts.value = UnreadCounts()
         currentNavigationKey = null
         ActiveNavigationBus.update(null)
         // Drop the effects mute by hand before the job that would have done it dies with the scope:
         // a fetch-back caught mid-flight by a teardown must not leave the device silent.
-        if (mutedReturns > 0) setEffectsMuted(false)
+        if (mutedReturns > 0) {
+            setEffectsMuted(false)
+        }
         alerter.stop()
         stopCallWatchdog()
         callStateMonitor.stop()
@@ -281,7 +287,9 @@ class CutoutNotificationListenerService : NotificationListenerService() {
      * a no-op.
      */
     private fun observeBehaviour() {
-        if (behaviourJob?.isActive == true) return
+        if (behaviourJob?.isActive == true) {
+            return
+        }
         behaviourJob = scope.launch {
             behaviourPreferences.settings
                 .distinctUntilChanged()
@@ -306,7 +314,9 @@ class CutoutNotificationListenerService : NotificationListenerService() {
      * by design, and an island that hid an incoming call would be worse than no island at all.
      */
     private fun suppressedByDnd(): Boolean {
-        if (displayWhileDnd) return false
+        if (displayWhileDnd) {
+            return false
+        }
         return when (currentInterruptionFilter) {
             INTERRUPTION_FILTER_PRIORITY,
             INTERRUPTION_FILTER_ALARMS,
@@ -341,8 +351,12 @@ class CutoutNotificationListenerService : NotificationListenerService() {
      */
     private fun alertFor(sbn: StatusBarNotification) {
         val ranking = Ranking()
-        if (currentRanking?.getRanking(sbn.key, ranking) != true) return
-        if (!ranking.matchesInterruptionFilter()) return
+        if (currentRanking?.getRanking(sbn.key, ranking) != true) {
+            return
+        }
+        if (!ranking.matchesInterruptionFilter()) {
+            return
+        }
         val channel = ranking.channel
         val importance = ranking.importance
         scope.launch(Dispatchers.IO) { alerter.alert(channel, importance) }
@@ -357,7 +371,9 @@ class CutoutNotificationListenerService : NotificationListenerService() {
      * as [snooze] can tell us; [verifyHold] is what proves the hold was actually taken.
      */
     private fun hold(key: String) {
-        if (!snooze(key, MAX_HOLD_MS)) return
+        if (!snooze(key, MAX_HOLD_MS)) {
+            return
+        }
         returning.remove(key)
         pendingCancel.remove(key)
         held.track(key, SystemClock.elapsedRealtime() + MAX_HOLD_MS)
@@ -370,7 +386,9 @@ class CutoutNotificationListenerService : NotificationListenerService() {
      * moment later.
      */
     private fun verifyHold(key: String) {
-        if (!TRACE_HOLDS) return
+        if (!TRACE_HOLDS) {
+            return
+        }
         scope.launch {
             delay(HOLD_CHECK_DELAY_MS)
             val active = runCatching { getActiveNotifications(arrayOf(key)) }
@@ -412,7 +430,9 @@ class CutoutNotificationListenerService : NotificationListenerService() {
     private fun discard(key: String, onlyIfHeld: Boolean) {
         val ceiling = held.remove(key)
         if (ceiling == null) {
-            if (onlyIfHeld) return
+            if (onlyIfHeld) {
+                return
+            }
             cancel(key)
             return
         }
@@ -444,7 +464,9 @@ class CutoutNotificationListenerService : NotificationListenerService() {
      */
     private fun muteReturn() {
         mutedReturns++
-        if (mutedReturns == 1) setEffectsMuted(true)
+        if (mutedReturns == 1) {
+            setEffectsMuted(true)
+        }
         unmuteJob?.cancel()
         unmuteJob = scope.launch {
             delay(RETURN_DELAY_MS + SNOOZE_GRACE_MS)
@@ -459,9 +481,13 @@ class CutoutNotificationListenerService : NotificationListenerService() {
      * request has to take, so it can never slip in ahead of that decision.
      */
     private fun endMutedReturn() {
-        if (mutedReturns == 0) return
+        if (mutedReturns == 0) {
+            return
+        }
         mutedReturns--
-        if (mutedReturns > 0) return
+        if (mutedReturns > 0) {
+            return
+        }
         unmuteJob?.cancel()
         unmuteJob = null
         setEffectsMuted(false)
@@ -572,7 +598,9 @@ class CutoutNotificationListenerService : NotificationListenerService() {
         val isIndeterminate = extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
 
-        if (!isIndeterminate && max <= 0) return null
+        if (!isIndeterminate && max <= 0) {
+            return null
+        }
 
         return ProgressData(
             max = max,
@@ -685,7 +713,9 @@ class CutoutNotificationListenerService : NotificationListenerService() {
 
         IslandEventBus.emit(islandEvent)
         rememberShown(notification.key, fingerprint)
-        if (coolsDown) cooldownUntil.track(notification.packageName, now + notificationCooldownMs)
+        if (coolsDown) {
+            cooldownUntil.track(notification.packageName, now + notificationCooldownMs)
+        }
 
         // Ring/buzz for the surfacing notification when the user made the island their alert. Skips
         // progress notifications: they re-post on every step and would buzz the whole way through a
@@ -733,7 +763,9 @@ class CutoutNotificationListenerService : NotificationListenerService() {
 
     /** One line of [TRACE_CALLS] output. */
     private fun traceCall(message: String) {
-        if (TRACE_CALLS) Log.i(TAG, "CALL $message")
+        if (TRACE_CALLS) {
+            Log.i(TAG, "CALL $message")
+        }
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
@@ -787,7 +819,9 @@ class CutoutNotificationListenerService : NotificationListenerService() {
             "posted key=${sbn.key} pkg=${sbn.packageName} stale=$stale " +
                 "idle=${callStateMonitor.isIdle} known=${CallStateMonitor.knowsAbout(this, sbn.packageName)}",
         )
-        if (stale) return
+        if (stale) {
+            return
+        }
         val call = CallNotificationParser.parse(sbn, this)
         val prevOngoing = OnCallBus.state.value?.ongoing
 
@@ -839,13 +873,17 @@ class CutoutNotificationListenerService : NotificationListenerService() {
      * in-app test call — and is left alone.
      */
     private fun clearCallIfEnded() {
-        if (currentCallKey == null || OnCallBus.state.value == null) return
+        if (currentCallKey == null || OnCallBus.state.value == null) {
+            return
+        }
         val active = runCatching { activeNotifications }
             .onFailure { Log.w(TAG, "Call still on the panel is unknown; keeping the tile up", it) }
             .getOrNull() ?: return
         val live = active.filter { CallNotificationParser.isCall(it) && !isStaleCall(it) }
         traceCall("panel scan: ${live.size} live call notification(s) of ${active.size} posted")
-        if (live.isNotEmpty()) return
+        if (live.isNotEmpty()) {
+            return
+        }
         traceCall("panel scan -> clearing the tile")
         currentCallKey = null
         OnCallBus.update(null)
@@ -878,7 +916,9 @@ class CutoutNotificationListenerService : NotificationListenerService() {
     private fun onCallStateIdle() {
         val pkg = OnCallBus.state.value?.packageName
         traceCall("telephony idle; live call pkg=$pkg known=${CallStateMonitor.knowsAbout(this, pkg)}")
-        if (!CallStateMonitor.knowsAbout(this, pkg)) return
+        if (!CallStateMonitor.knowsAbout(this, pkg)) {
+            return
+        }
         traceCall("telephony idle -> clearing the tile")
         currentCallKey = null
         OnCallBus.update(null)
@@ -901,7 +941,9 @@ class CutoutNotificationListenerService : NotificationListenerService() {
      * itself with the call it was started for.
      */
     private fun startCallWatchdog() {
-        if (callWatchdogJob?.isActive == true) return
+        if (callWatchdogJob?.isActive == true) {
+            return
+        }
         callWatchdogJob = scope.launch {
             while (currentCallKey != null) {
                 delay(CALL_WATCHDOG_INTERVAL_MS)
@@ -1005,20 +1047,26 @@ class CutoutNotificationListenerService : NotificationListenerService() {
      * French and German wording; players using other languages get no like button.
      */
     private fun StatusBarNotification.publishMediaArt() {
-        if (notification.extras?.containsKey(Notification.EXTRA_MEDIA_SESSION) != true) return
+        if (notification.extras?.containsKey(Notification.EXTRA_MEDIA_SESSION) != true) {
+            return
+        }
         val art = notification.getLargeIcon()
             ?.loadImageBitmapOrNull(this@CutoutNotificationListenerService)
         val like = notification.actions.orEmpty().firstNotNullOfOrNull { action ->
             val label = action.title?.toString()?.takeIf { it.isNotBlank() } ?: return@firstNotNullOfOrNull null
             val intent = action.actionIntent ?: return@firstNotNullOfOrNull null
-            if (!LIKE_TITLE.containsMatchIn(label) || NOT_LIKE_TITLE.containsMatchIn(label)) return@firstNotNullOfOrNull null
+            if (!LIKE_TITLE.containsMatchIn(label) || NOT_LIKE_TITLE.containsMatchIn(label)) {
+                return@firstNotNullOfOrNull null
+            }
             MediaLike(
                 label = label,
                 liked = LIKED_TITLE.containsMatchIn(label),
                 intent = intent,
             )
         }
-        if (art == null && like == null) return
+        if (art == null && like == null) {
+            return
+        }
         currentMediaArtKey = key
         MediaArtBus.update(MediaArt(packageName = packageName, art = art, like = like))
     }

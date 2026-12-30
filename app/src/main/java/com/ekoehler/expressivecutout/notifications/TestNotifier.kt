@@ -376,7 +376,9 @@ object TestNotifier {
                     .setProgress(PROGRESS_MAX, current, false)
                     .setTimeoutAfter(TIMEOUT_MS)
                     .apply {
-                        if (contentIntent != null) setContentIntent(contentIntent)
+                        if (contentIntent != null) {
+                            setContentIntent(contentIntent)
+                        }
                     }
                     .build()
 
@@ -405,7 +407,9 @@ object TestNotifier {
                     ),
                 )
 
-                if (current >= PROGRESS_MAX) break
+                if (current >= PROGRESS_MAX) {
+                    break
+                }
                 delay(PROGRESS_SWEEP_MS * PROGRESS_STEP / PROGRESS_MAX)
                 current = (current + PROGRESS_STEP).coerceAtMost(PROGRESS_MAX)
             }
@@ -457,7 +461,9 @@ object TestNotifier {
      * doesn't duplicate it.
      */
     private fun ensureChannel(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return
+        }
         val manager = context.getSystemService(NotificationManager::class.java)
         val existing = manager.getNotificationChannel(CHANNEL_ID)
         if (existing == null) {

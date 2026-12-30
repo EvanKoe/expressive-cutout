@@ -101,7 +101,9 @@ class MediaPlaybackMonitor(private val context: Context) {
     }
 
     private fun register(manager: MediaSessionManager) {
-        if (registered) return
+        if (registered) {
+            return
+        }
         runCatching {
             manager.addOnActiveSessionsChangedListener(sessionsListener, listenerComponent)
             val controllers = manager.getActiveSessions(listenerComponent)
@@ -115,7 +117,9 @@ class MediaPlaybackMonitor(private val context: Context) {
     }
 
     private fun unregister(manager: MediaSessionManager) {
-        if (!registered) return
+        if (!registered) {
+            return
+        }
         runCatching { manager.removeOnActiveSessionsChangedListener(sessionsListener) }
             .onFailure { Log.w(TAG, "Failed to unregister media session listener", it) }
         registered = false
@@ -226,7 +230,9 @@ class MediaPlaybackMonitor(private val context: Context) {
             return
         }
         val key = "${primary.packageName}|$title|$artist"
-        if (key == lastShownKey) return
+        if (key == lastShownKey) {
+            return
+        }
         lastShownKey = key
         // Held briefly rather than emitted here: players routinely report STATE_PLAYING a tick or two
         // before publishing the track, so the same start arrives first as "no metadata" and then as
@@ -258,7 +264,9 @@ class MediaPlaybackMonitor(private val context: Context) {
      */
     private fun MediaController.progress(metadata: MediaMetadata?, playing: Boolean): MediaProgress? {
         val state = playbackState ?: return null
-        if (state.position == PlaybackState.PLAYBACK_POSITION_UNKNOWN) return null
+        if (state.position == PlaybackState.PLAYBACK_POSITION_UNKNOWN) {
+            return null
+        }
 
         val duration = metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.takeIf { it > 0L }
         // A paused session keeps its position but must not creep; a player reporting a nonsense

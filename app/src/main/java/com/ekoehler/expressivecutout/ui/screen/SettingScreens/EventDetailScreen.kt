@@ -239,8 +239,11 @@ internal fun EventDetailScreen(
             label = stringResource(R.string.event_color_title),
             selected = colorOverride,
             onSelect = { picked ->
-                if (picked == null) viewModel.resetEventColor(type)
-                else viewModel.setEventColor(type, picked)
+                if (picked == null) {
+                    viewModel.resetEventColor(type)
+                } else {
+                    viewModel.setEventColor(type, picked)
+                }
             },
             shape = groupedShape(isFirst = true, isLast = true),
             defaultLabel = stringResource(if (dynamicColor) R.string.  event_color_default_dynamic else R.string.event_color_default_accent),

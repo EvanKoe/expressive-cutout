@@ -325,7 +325,9 @@ private fun BulletGroup(
     accent: Color,
     items: List<String>,
 ) {
-    if (items.isEmpty()) return
+    if (items.isEmpty()) {
+        return
+    }
 
     Column(
         modifier = Modifier.padding(top = 12.dp),

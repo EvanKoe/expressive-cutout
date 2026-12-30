@@ -321,7 +321,9 @@ fun ColorSelectionTooltip(
     text: String?,
     modifier: Modifier = Modifier,
 ) {
-    if (text == null) return
+    if (text == null) {
+        return
+    }
     Card(
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),

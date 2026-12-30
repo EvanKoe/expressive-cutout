@@ -56,7 +56,9 @@ data class NotchShape(
         val span = if (sideways) size.height else size.width
         val depth = if (sideways) size.width else size.height
         return topEdgedPath(span, depth, density, includeFlatEdge).apply {
-            if (sideways) transform(quarterTurn(size))
+            if (sideways) {
+                transform(quarterTurn(size))
+            }
         }
     }
 
@@ -85,7 +87,9 @@ data class NotchShape(
                 arcTo(Rect(f, depth - 2f * bl, f + 2f * bl, depth), 90f, 90f, false)
                 lineTo(f, f)
                 arcTo(Rect(-f, 0f, f, 2f * f), 0f, -90f, false)
-                if (includeFlatEdge) close()
+                if (includeFlatEdge) {
+                    close()
+                }
             }
         }
 

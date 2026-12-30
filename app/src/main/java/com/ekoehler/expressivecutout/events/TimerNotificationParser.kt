@@ -115,7 +115,9 @@ object TimerNotificationParser {
     private fun readMetricTimer(extras: Bundle): MetricTimer? {
         @Suppress("DEPRECATION")
         val metrics = extras.get(KEY_METRICS) as? List<*> ?: return null
-        if (metrics.isEmpty()) return null
+        if (metrics.isEmpty()) {
+            return null
+        }
         val criticalIndex = extras.getInt(KEY_CRITICAL_INDEX, 0)
         val metric = (metrics.getOrNull(criticalIndex) ?: metrics.firstOrNull()) as? Bundle ?: return null
         val value = metric.getBundle(KEY_VALUE) ?: return null

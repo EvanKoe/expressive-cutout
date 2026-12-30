@@ -48,8 +48,12 @@ class CallStateMonitor(private val context: Context) {
      * which is how a grant given later is picked up.
      */
     fun start(onCallEnded: () -> Unit): Boolean {
-        if (listener != null) return true
-        if (!Permissions.isPhoneStateGranted(context)) return false
+        if (listener != null) {
+            return true
+        }
+        if (!Permissions.isPhoneStateGranted(context)) {
+            return false
+        }
         val telephony = context.getSystemService<TelephonyManager>() ?: return false
 
         val registered: Any = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -104,7 +108,9 @@ class CallStateMonitor(private val context: Context) {
      */
     private fun onState(state: Int, onCallEnded: () -> Unit) {
         lastState = state
-        if (state == TelephonyManager.CALL_STATE_IDLE) onCallEnded()
+        if (state == TelephonyManager.CALL_STATE_IDLE) {
+            onCallEnded()
+        }
     }
 
     companion object {
@@ -115,7 +121,9 @@ class CallStateMonitor(private val context: Context) {
          * reach [TelephonyManager]'s state, so a messaging app's VoIP call is left to the panel.
          */
         fun knowsAbout(context: Context, packageName: String?): Boolean {
-            if (packageName == null) return false
+            if (packageName == null) {
+                return false
+            }
             val dialer = runCatching { context.getSystemService<TelecomManager>()?.defaultDialerPackage }
                 .getOrNull() ?: return false
             return dialer == packageName

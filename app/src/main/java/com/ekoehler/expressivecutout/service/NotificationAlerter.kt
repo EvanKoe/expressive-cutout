@@ -54,15 +54,21 @@ class NotificationAlerter(private val context: Context) {
      * Blocking: opens the ringtone. Call it off the main thread.
      */
     fun alert(channel: NotificationChannel?, importance: Int) {
-        if (importance < NotificationManager.IMPORTANCE_DEFAULT) return
+        if (importance < NotificationManager.IMPORTANCE_DEFAULT) {
+            return
+        }
         val ringerMode = audioManager?.ringerMode ?: return
-        if (ringerMode == AudioManager.RINGER_MODE_SILENT) return
+        if (ringerMode == AudioManager.RINGER_MODE_SILENT) {
+            return
+        }
 
         // A null channel means the framework told us nothing about how this one should sound, so it
         // gets the phone's default notification treatment rather than being dropped.
         val wantsSound = channel == null || channel.sound != null
         val wantsBuzz = channel == null || channel.shouldVibrate()
-        if (!wantsSound && !wantsBuzz) return
+        if (!wantsSound && !wantsBuzz) {
+            return
+        }
 
         // On vibrate, a notification that would have rung buzzes instead, whatever its channel asked
         // for — that is the whole point of the switch.
@@ -76,7 +82,9 @@ class NotificationAlerter(private val context: Context) {
                 channel?.audioAttributes,
             )
         }
-        if (wantsBuzz) buzz(channel)
+        if (wantsBuzz) {
+            buzz(channel)
+        }
     }
 
     /** Stop a ring still playing, so nothing outlives the island that started it. */

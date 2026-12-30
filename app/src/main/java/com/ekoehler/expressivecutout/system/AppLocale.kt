@@ -31,7 +31,9 @@ object AppLocale {
         val tag = LanguagePreferences(base).tag()
         val locale = Locale.forLanguageTag(tag)
         Locale.setDefault(locale)
-        if (appliedBySystem) return base
+        if (appliedBySystem) {
+            return base
+        }
 
         val configuration = Configuration(base.resources.configuration).apply {
             setLocale(locale)
@@ -46,7 +48,9 @@ object AppLocale {
      */
     fun applyToProcess(context: Context, tag: String) {
         Locale.setDefault(Locale.forLanguageTag(tag))
-        if (!appliedBySystem) return
+        if (!appliedBySystem) {
+            return
+        }
         context.getSystemService(LocaleManager::class.java)?.applicationLocales =
             LocaleList.forLanguageTags(tag)
     }

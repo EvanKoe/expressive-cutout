@@ -156,11 +156,17 @@ object NavigationNotificationParser {
         val isOngoing = (notification.flags and Notification.FLAG_ONGOING_EVENT) != 0 || !sbn.isClearable
         val isNavCategory = notification.category == Notification.CATEGORY_NAVIGATION
 
-        if (isNavCategory && isOngoing) return true
-        if (!isOngoing) return false
+        if (isNavCategory && isOngoing) {
+            return true
+        }
+        if (!isOngoing) {
+            return false
+        }
 
         val pkg = sbn.packageName
-        if (pkg !in KNOWN_NAV_PACKAGES) return false
+        if (pkg !in KNOWN_NAV_PACKAGES) {
+            return false
+        }
 
         val texts = collectNotificationTexts(notification, context)
         val actions = notification.actions.orEmpty().mapNotNull { it.title?.toString() }
@@ -192,7 +198,9 @@ object NavigationNotificationParser {
         actionTitles: List<String>,
         strings: NavigationLocaleStrings,
     ): Boolean {
-        if (category == Notification.CATEGORY_NAVIGATION) return true
+        if (category == Notification.CATEGORY_NAVIGATION) {
+            return true
+        }
         val combined = (texts + actionTitles).joinToString(" ").trim()
         if (combined.isEmpty()) {
             return packageName == AMAP_PACKAGE &&
@@ -237,10 +245,16 @@ object NavigationNotificationParser {
         val allLines = buildList {
             standardTitle?.let(::add)
             standardText?.let(::add)
-            bigText?.let { if (it != standardText) add(it) }
+            bigText?.let {
+                if (it != standardText) {
+                    add(it)
+                }
+            }
             standardSub?.let(::add)
             remoteResult?.texts.orEmpty().forEach { line ->
-                if (none { it.equals(line, ignoreCase = true) }) add(line)
+                if (none { it.equals(line, ignoreCase = true) }) {
+                    add(line)
+                }
             }
         }
 
@@ -298,7 +312,9 @@ object NavigationNotificationParser {
 
         strings.distanceRegex.find(primary)?.let { match ->
             val formatted = formatDistance(match.groupValues[1], match.groupValues[2], strings)
-            if (formatted.length <= MAX_COMPACT_CUE_LENGTH) return formatted
+            if (formatted.length <= MAX_COMPACT_CUE_LENGTH) {
+                return formatted
+            }
         }
 
         strings.turnShortKeywords.firstOrNull { it.isNotBlank() && primary.contains(it, ignoreCase = true) }
@@ -306,7 +322,9 @@ object NavigationNotificationParser {
 
         strings.distanceRegex.find(combined)?.let { match ->
             val formatted = formatDistance(match.groupValues[1], match.groupValues[2], strings)
-            if (formatted.length <= MAX_COMPACT_CUE_LENGTH) return formatted
+            if (formatted.length <= MAX_COMPACT_CUE_LENGTH) {
+                return formatted
+            }
         }
 
         strings.timeLeftRegex.find(combined)?.let { match ->
@@ -381,7 +399,9 @@ object NavigationNotificationParser {
             val texts = mutableListOf<String>()
             var candidateIcon: ImageBitmap? = null
             traverseView(root, texts) { bitmap ->
-                if (candidateIcon == null) candidateIcon = bitmap
+                if (candidateIcon == null) {
+                    candidateIcon = bitmap
+                }
             }
             RemoteViewsExtracted(texts = texts, iconBitmap = candidateIcon)
         }.getOrNull()

@@ -57,7 +57,9 @@ object SweWidgets {
 
     /** Unpacks [encodeList]; malformed input yields an empty list rather than an error. */
     fun decodeList(raw: String?): List<SweWidget> {
-        if (raw.isNullOrBlank()) return emptyList()
+        if (raw.isNullOrBlank()) {
+            return emptyList()
+        }
         val array = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
         return (0 until array.length()).mapNotNull { index ->
             array.optJSONObject(index)?.let(::fromJson)

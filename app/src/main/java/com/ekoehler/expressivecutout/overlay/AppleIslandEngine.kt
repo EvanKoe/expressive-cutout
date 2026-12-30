@@ -285,9 +285,13 @@ object AppleIslandReducer {
         incoming: AppleActivityRecord,
         nowMs: Long,
     ): AppleIslandState {
-        if (state.tombstones.containsKey(incoming.id)) return state
+        if (state.tombstones.containsKey(incoming.id)) {
+            return state
+        }
         val existing = state.activities[incoming.id]
-        if (existing != null && incoming.revision < existing.revision) return state
+        if (existing != null && incoming.revision < existing.revision) {
+            return state
+        }
 
         if (!incoming.isDisplayable) {
             return handleEnd(state, incoming.id, incoming.revision, nowMs)
@@ -329,7 +333,9 @@ object AppleIslandReducer {
         nowMs: Long,
     ): AppleIslandState {
         val existing = state.activities[id]
-        if (existing != null && revision < existing.revision) return state
+        if (existing != null && revision < existing.revision) {
+            return state
+        }
         val nextActivities = state.activities - id
         val recordedRev = maxOf(revision, existing?.revision ?: 0L, state.tombstones[id] ?: 0L)
         val nextTombstones = (state.tombstones + (id to recordedRev)).let { map ->
@@ -356,7 +362,9 @@ object AppleIslandReducer {
         nowMs: Long,
     ): AppleIslandState {
         var s = advanceTransients(pruneExpired(state, nowMs), nowMs)
-        if (alert.expiresAt != null && alert.expiresAt <= nowMs) return s
+        if (alert.expiresAt != null && alert.expiresAt <= nowMs) {
+            return s
+        }
 
         if (s.activeTransient?.dedupKey == alert.dedupKey) {
             val duration = alert.durationMs.coerceAtLeast(MIN_TRANSIENT_DURATION_MS)
@@ -387,7 +395,9 @@ object AppleIslandReducer {
 
     /** Expands either the currently visible transient alert or a displayable live activity by [id]. */
     private fun handleExpand(state: AppleIslandState, id: String, nowMs: Long): AppleIslandState {
-        if (state.hidden) return state
+        if (state.hidden) {
+            return state
+        }
         val s = pruneExpired(state, nowMs)
         val activeTransient = s.activeTransient
         if (activeTransient != null && activeTransient.id == id &&

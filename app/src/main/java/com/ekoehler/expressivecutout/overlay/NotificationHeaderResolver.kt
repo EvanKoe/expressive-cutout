@@ -14,7 +14,9 @@ object NotificationHeaderResolver {
      * Returns null if [packageName] is null/blank or if the package cannot be found.
      */
     fun resolveAppName(context: Context, packageName: String?): String? {
-        if (packageName.isNullOrBlank()) return null
+        if (packageName.isNullOrBlank()) {
+            return null
+        }
         return runCatching {
             val pm = context.packageManager
             pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString()

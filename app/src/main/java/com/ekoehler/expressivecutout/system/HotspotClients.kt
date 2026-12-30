@@ -47,11 +47,15 @@ object HotspotClients {
     @Synchronized
     fun start(scope: CoroutineScope) {
         stop()
-        if (BuildConfig.DEBUG) selfCheck()
+        if (BuildConfig.DEBUG) {
+            selfCheck()
+        }
         this.scope = scope
         statusJob = scope.launch {
             ShizukuState.status.collect { status ->
-                if (status == ShizukuStatus.READY) probeHotspotOn()
+                if (status == ShizukuStatus.READY) {
+                    probeHotspotOn()
+                }
                 reconcile()
             }
         }
@@ -100,7 +104,9 @@ object HotspotClients {
         val result = CompletableDeferred<Int>()
         val resultBinder = object : Binder() {
             override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
-                if (code != FIRST_CALL_TRANSACTION) return super.onTransact(code, data, reply, flags)
+                if (code != FIRST_CALL_TRANSACTION) {
+                    return super.onTransact(code, data, reply, flags)
+                }
                 data.enforceInterface(RESULT_LISTENER_DESCRIPTOR)
                 result.complete(data.readInt())
                 return true
@@ -126,9 +132,13 @@ object HotspotClients {
                 .invoke(tethering, TETHERING_WIFI, SHELL_PACKAGE, null, listener)
         }.onFailure { error -> Log.w(TAG, "Stopping the hotspot through tethering failed", error) }
             .isSuccess
-        if (!started) return false
+        if (!started) {
+            return false
+        }
         val code = withTimeoutOrNull(STOP_TIMEOUT_MS) { result.await() }
-        if (code != TETHER_ERROR_NO_ERROR) Log.w(TAG, "Tethering did not confirm the stop, result=$code")
+        if (code != TETHER_ERROR_NO_ERROR) {
+            Log.w(TAG, "Tethering did not confirm the stop, result=$code")
+        }
         return code == TETHER_ERROR_NO_ERROR
     }
 
@@ -179,7 +189,9 @@ object HotspotClients {
     private suspend fun pollLoop() {
         while (true) {
             val dump = withContext(Dispatchers.IO) { ShizukuState.runAsShellForOutput(DUMP_COMMAND) }
-            if (dump != null) _state.value = parse(dump)
+            if (dump != null) {
+                _state.value = parse(dump)
+            }
             delay(POLL_INTERVAL_MS)
         }
     }
@@ -213,7 +225,9 @@ object HotspotClients {
             .distinct()
             .take(count ?: 0)
             .toList()
-        if (BuildConfig.DEBUG && count != null && count > 0 && clients.isEmpty()) Log.d(TAG, "count=$count but no neighbour rows")
+        if (BuildConfig.DEBUG && count != null && count > 0 && clients.isEmpty()) {
+            Log.d(TAG, "count=$count but no neighbour rows")
+        }
         return HotspotState(ssid, count, clients)
     }
 

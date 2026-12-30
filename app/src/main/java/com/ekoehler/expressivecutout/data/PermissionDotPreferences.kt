@@ -170,11 +170,21 @@ class PermissionDotPreferences(private val context: Context) : JsonSerializable 
      */
     override suspend fun fromJson(json: String) {
         val obj = JSONObject(json)
-        if (obj.has("enabled")) setEnabled(obj.optBoolean("enabled", false))
-        if (obj.has("vertical")) setVertical(obj.optBoolean("vertical", false))
-        if (obj.has("location")) setLocation(obj.optBoolean("location", true))
-        if (obj.has("camera")) setCamera(obj.optBoolean("camera", true))
-        if (obj.has("microphone")) setMicrophone(obj.optBoolean("microphone", true))
+        if (obj.has("enabled")) {
+            setEnabled(obj.optBoolean("enabled", false))
+        }
+        if (obj.has("vertical")) {
+            setVertical(obj.optBoolean("vertical", false))
+        }
+        if (obj.has("location")) {
+            setLocation(obj.optBoolean("location", true))
+        }
+        if (obj.has("camera")) {
+            setCamera(obj.optBoolean("camera", true))
+        }
+        if (obj.has("microphone")) {
+            setMicrophone(obj.optBoolean("microphone", true))
+        }
         CutoutColor.deserialize(obj.optString("locationColor"))?.let { setLocationColor(it) }
         CutoutColor.deserialize(obj.optString("cameraColor"))?.let { setCameraColor(it) }
         CutoutColor.deserialize(obj.optString("microphoneColor"))?.let { setMicrophoneColor(it) }

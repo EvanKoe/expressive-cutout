@@ -78,7 +78,11 @@ data class WifiWidget(
     override fun Content(data: SweData, heightDp: Int) {
         val current = data.wifi?.level
         var lastLevel by remember { mutableIntStateOf(current ?: 0) }
-        LaunchedEffect(current) { if (current != null) lastLevel = current }
+        LaunchedEffect(current) {
+            if (current != null) {
+                lastLevel = current
+            }
+        }
         val level = (current ?: lastLevel).coerceIn(0, WIFI_LEVEL_ICONS.lastIndex)
 
         SweIconBadge(backgroundColor, backgroundWidthPercent, backgroundCornerPercent, heightDp) { fill ->

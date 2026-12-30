@@ -139,10 +139,18 @@ object StatusBarIconController {
         packageName: String,
     ): Boolean = runCatching {
         var flags = DISABLE_NONE
-        if (hideIcons) flags = flags or DISABLE_NOTIFICATION_ICONS
-        if (hideSystemInfo) flags = flags or DISABLE_SYSTEM_INFO
-        if (hideClock) flags = flags or DISABLE_CLOCK
-        if (silenceAlerts) flags = flags or DISABLE_NOTIFICATION_ALERTS
+        if (hideIcons) {
+            flags = flags or DISABLE_NOTIFICATION_ICONS
+        }
+        if (hideSystemInfo) {
+            flags = flags or DISABLE_SYSTEM_INFO
+        }
+        if (hideClock) {
+            flags = flags or DISABLE_CLOCK
+        }
+        if (silenceAlerts) {
+            flags = flags or DISABLE_NOTIFICATION_ALERTS
+        }
         val statusBar = service ?: buildService().also { service = it }
         statusBar.disable(flags, packageName)
         true

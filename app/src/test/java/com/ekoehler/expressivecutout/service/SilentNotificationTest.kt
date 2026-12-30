@@ -71,7 +71,9 @@ class SilentNotificationTest {
         )
 
         fun shouldShowBubble(signal: CutoutSignal.Notification, ignoreSilent: Boolean): Boolean {
-            if (ignoreSilent && signal.isSilent) return false
+            if (ignoreSilent && signal.isSilent) {
+                return false
+            }
             return true
         }
 

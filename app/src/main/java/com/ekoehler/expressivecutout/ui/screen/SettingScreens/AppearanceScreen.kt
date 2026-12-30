@@ -550,7 +550,9 @@ private fun SaturationValueField(
     )
 
     fun report(x: Float, y: Float) {
-        if (boxSize.width == 0 || boxSize.height == 0) return
+        if (boxSize.width == 0 || boxSize.height == 0) {
+            return
+        }
         onChange(
             (x / boxSize.width).coerceIn(0f, 1f),
             1f - (y / boxSize.height).coerceIn(0f, 1f),
@@ -634,7 +636,9 @@ private fun HueBar(
     )
 
     fun report(x: Float) {
-        if (barSize.width == 0) return
+        if (barSize.width == 0) {
+            return
+        }
         onChange((x / barSize.width).coerceIn(0f, 1f) * 360f)
     }
 
@@ -693,6 +697,8 @@ private fun Color.toHexRgb(): String = "%06X".format(toArgb() and 0xFFFFFF)
 /** Parse a 6-digit "RRGGBB" hex string (with or without a leading '#') to an opaque colour. */
 private fun parseHexColor(input: String): Color? {
     val hex = input.trim().removePrefix("#")
-    if (hex.length != 6 || hex.any { it.digitToIntOrNull(16) == null }) return null
+    if (hex.length != 6 || hex.any { it.digitToIntOrNull(16) == null }) {
+        return null
+    }
     return Color(0xFF000000L or hex.toLong(16))
 }

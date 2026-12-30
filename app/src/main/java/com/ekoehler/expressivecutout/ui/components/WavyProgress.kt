@@ -64,7 +64,9 @@ fun WavyProgressBar(
 
     Canvas(modifier = modifier.fillMaxWidth().height(barHeight)) {
         // A collapsing island squeezes the bar below the separator's own width, where it can't be placed.
-        if (size.width < separatorWidth.toPx()) return@Canvas
+        if (size.width < separatorWidth.toPx()) {
+            return@Canvas
+        }
 
         val width = size.width
         val centerY = size.height / 2f

@@ -116,11 +116,15 @@ data class BatteryWidget(
 
     /** The width the battery takes, including its percentage text when it sits beside the body. */
     override fun widthDp(heightDp: Int, density: Float, data: SweData): Float {
-        if (look == BatteryLook.CIRCLE) return circleDiameterDp(heightDp)
+        if (look == BatteryLook.CIRCLE) {
+            return circleDiameterDp(heightDp)
+        }
         val inside = percentage == BatteryPercentage.INSIDE
         val body = heightDp * if (inside) INSIDE_BODY_WIDTH_FRACTION else BODY_WIDTH_FRACTION
         val base = body + heightDp * TIP_WIDTH_FRACTION
-        if (percentage != BatteryPercentage.NEXT_TO) return base
+        if (percentage != BatteryPercentage.NEXT_TO) {
+            return base
+        }
         val worst = if (percentSign) WORST_CASE + PERCENT_SIGN else WORST_CASE
         val typeface = Typeface.create(Typeface.DEFAULT, percentWeight, false)
         val text = measureDp(worst, heightDp * TEXT_FRACTION * percentScale, density, typeface, robotoFlexScaleX(percentWidth))
@@ -135,7 +139,9 @@ data class BatteryWidget(
     @Composable
     override fun Content(data: SweData, heightDp: Int) {
         var lastBattery by remember { mutableStateOf(data.battery) }
-        if (data.battery != null) lastBattery = data.battery
+        if (data.battery != null) {
+            lastBattery = data.battery
+        }
         val battery = lastBattery ?: return
 
         val inside = percentage == BatteryPercentage.INSIDE

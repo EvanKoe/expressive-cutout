@@ -671,7 +671,9 @@ fun DynamicIsland(
     )
     // A shrink mid-pull restarts the drag detector without a release, so the stretch would stay on the normal pill
     LaunchedEffect(isExpanded) {
-        if (!isExpanded && pullStretch.value != 0f) pullStretch.animateTo(0f, motion.boop())
+        if (!isExpanded && pullStretch.value != 0f) {
+            pullStretch.animateTo(0f, motion.boop())
+        }
         if (!isExpanded && dismissOffsetX.value != 0f && !windowSettling) {
             dismissOffsetX.snapTo(0f)
         }
@@ -679,7 +681,9 @@ fun DynamicIsland(
 
     LaunchedEffect(replying) { onReplyActiveChange(replying) }
     LaunchedEffect(isExpanded, event != null, emptyPill, emptyOpensCenter) {
-        if (event != null || (emptyPill && emptyOpensCenter)) onExpandedChange(isExpanded)
+        if (event != null || (emptyPill && emptyOpensCenter)) {
+            onExpandedChange(isExpanded)
+        }
     }
 
     LaunchedEffect(collapseTrigger) {
@@ -816,7 +820,9 @@ fun DynamicIsland(
         expanded.widthPercent,
     ) {
         val e = shownEvent ?: return@remember 0
-        if (e.media != null || e.timer != null || e.call != null) return@remember 0
+        if (e.media != null || e.timer != null || e.call != null) {
+            return@remember 0
+        }
 
         val availableWidthDp = displayWidthDp * expanded.widthPercent / 100 - 36
         val textWidthDp = maxOf(100, availableWidthDp - 44 - 14)
@@ -912,7 +918,9 @@ fun DynamicIsland(
         }
     }
     LaunchedEffect(iconPopKey) {
-        if (iconPopKey != null) motion.popIn(iconPop)
+        if (iconPopKey != null) {
+            motion.popIn(iconPop)
+        }
     }
 
     LaunchedEffect(emptyPill) {
@@ -1037,7 +1045,9 @@ fun DynamicIsland(
     // The island stays slid aside until the window has fully shrunk and turned into the pill, so the
     // pill never shows mid-shrink
     LaunchedEffect(windowSettling && emptyPill, targetWidth, targetHeight) {
-        if (!windowSettling || !emptyPill) return@LaunchedEffect
+        if (!windowSettling || !emptyPill) {
+            return@LaunchedEffect
+        }
         snapshotFlow { width == targetWidth && height == targetHeight && settle.value >= 1f }.first { it }
         dismissOffsetX.snapTo(0f)
         windowSettling = false
@@ -1175,7 +1185,9 @@ fun DynamicIsland(
     // call (the call cutout fills its own trailing edge) and when stuck to the camera. Kept in a
     // remembered slot like the pill's own event so it can animate out after being cleared.
     var lastSatellite by remember { mutableStateOf<IslandEvent?>(null) }
-    if (satellite != null) lastSatellite = satellite
+    if (satellite != null) {
+        lastSatellite = satellite
+    }
     val satelliteShown = satelliteSharing && present
     val satelliteReveal = remember { Animatable(0f) }
     LaunchedEffect(satelliteShown) {
@@ -1231,7 +1243,9 @@ fun DynamicIsland(
         modifier = Modifier
             .fillMaxSize()
             .pointerInput(isExpanded, forcedExpanded) {
-                if (!isExpanded || forcedExpanded != null) return@pointerInput
+                if (!isExpanded || forcedExpanded != null) {
+                    return@pointerInput
+                }
                 detectTapGestures(
                     onTap = {
                         tapExpanded = false
@@ -1709,11 +1723,15 @@ private fun Modifier.islandTapGestures(
     forcedExpanded, isExpanded, replying, emptyPill, pressWidens, event?.id, tapAction, canActivate,
     appleBehaviourMode, appleLongPressMs,
 ) {
-    if (forcedExpanded == true) return@pointerInput
+    if (forcedExpanded == true) {
+        return@pointerInput
+    }
 
     detectTapGestures(
         onPress = {
-            if (replying) return@detectTapGestures
+            if (replying) {
+                return@detectTapGestures
+            }
             var expandedByLongPress = false
             var longPressJob: Job? = null
 
@@ -1783,10 +1801,14 @@ private fun Modifier.islandTapGestures(
                 return@detectTapGestures
             }
 
-            if (replying) return@detectTapGestures
+            if (replying) {
+                return@detectTapGestures
+            }
 
             if (isNormalOnly) {
-                if (canActivate) onActivate()
+                if (canActivate) {
+                    onActivate()
+                }
                 return@detectTapGestures
             }
 
@@ -1825,7 +1847,9 @@ private fun Modifier.islandVerticalSwipe(
     motion: IslandMotion,
 ): Modifier = pointerInput(forcedExpanded, replying, emptyPill, event?.id, upAction, downAction, isExpanded) {
     val idle = upAction == GestureAction.NONE && downAction == GestureAction.NONE
-    if (forcedExpanded != null || idle || emptyPill) return@pointerInput
+    if (forcedExpanded != null || idle || emptyPill) {
+        return@pointerInput
+    }
 
     val threshold = SWIPE_VERTICAL_THRESHOLD_DP.dp.toPx()
     val stretches = isExpanded && !replying
@@ -1834,7 +1858,9 @@ private fun Modifier.islandVerticalSwipe(
     var dragTotal = 0f
 
     fun springBack(fingerVelocity: Float) {
-        if (!stretches) return
+        if (!stretches) {
+            return
+        }
         // The stretch is 1 - e^(-d / r), so its rate of change is (1 - stretch) / r times the finger's.
         val velocity = fingerVelocity.coerceAtLeast(0f) * (1f - pullStretch.value) / resistancePx
         scope.launch { pullStretch.animateTo(0f, motion.float(), initialVelocity = velocity) }
@@ -1902,7 +1928,9 @@ private fun Modifier.islandSwipeToDismiss(
     val allowRight = rightAction == GestureAction.DISMISS
     val canLeft = allowLeft || samsungCanSwipeLeft
     val canRight = allowRight || samsungCanSwipeRight
-    if (forcedExpanded != null || (!canLeft && !canRight) || replying || emptyPill) return@pointerInput
+    if (forcedExpanded != null || (!canLeft && !canRight) || replying || emptyPill) {
+        return@pointerInput
+    }
 
     val dismissThreshold = SWIPE_DISMISS_THRESHOLD_DP.dp.toPx()
     val switchThreshold = SAMSUNG_SWIPE_SWITCH_THRESHOLD_DP.dp.toPx()
@@ -1917,7 +1945,9 @@ private fun Modifier.islandSwipeToDismiss(
             val switchLeftSibling = samsungCanSwipeRight && rawDragTotal >= switchThreshold
             when {
                 switchRightSibling -> {
-                    if (vibrateOnTap) haptic?.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    if (vibrateOnTap) {
+                        haptic?.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
                     onSamsungCycle(+1)
                     scope.launch {
                         dismissOffsetX.animateTo(
@@ -1927,7 +1957,9 @@ private fun Modifier.islandSwipeToDismiss(
                     }
                 }
                 switchLeftSibling -> {
-                    if (vibrateOnTap) haptic?.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    if (vibrateOnTap) {
+                        haptic?.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
                     onSamsungCycle(-1)
                     scope.launch {
                         dismissOffsetX.animateTo(
@@ -2135,7 +2167,9 @@ fun IslandPreview(
  */
 @Composable
 internal fun AppearanceSettings.outlineStroke(appColor: Color?, adaptiveColor: Color?): BorderStroke? {
-    if (!strokeEnabled) return null
+    if (!strokeEnabled) {
+        return null
+    }
     val baseColor = strokeColor.resolve(appColor, adaptiveColor)
     return BorderStroke(
         width = strokeWidthDp.dp,
@@ -2276,7 +2310,9 @@ internal fun IslandSurface(
 private fun Modifier.notchBorder(stroke: BorderStroke, shape: NotchShape) = drawWithContent {
     drawContent()
     val widthPx = stroke.width.toPx()
-    if (widthPx <= 0f) return@drawWithContent
+    if (widthPx <= 0f) {
+        return@drawWithContent
+    }
     clipPath(shape.path(size, this, includeFlatEdge = true)) {
         drawPath(
             path = shape.path(size, this@drawWithContent, includeFlatEdge = false),
@@ -2351,7 +2387,9 @@ internal fun albumArtFor(
     val notificationArt by MediaArtBus.state.collectAsStateWithLifecycle()
     if (event.media?.showAlbumArt != true &&
         !(expandedBackground && event.media?.showAlbumBackground == true)
-    ) return null
+    ) {
+        return null
+    }
     return if (expandedBackground && event.media?.showAlbumBackground == true) {
         nowPlaying?.albumBackgroundArt ?: nowPlaying?.albumArt
     } else {
@@ -2441,7 +2479,9 @@ internal fun statusDotLeadingGrowthDp(
     leadingInsetDp: Int,
     onRight: Boolean = false,
 ): Int {
-    if (cameraLeftEdgeDp == null) return 0
+    if (cameraLeftEdgeDp == null) {
+        return 0
+    }
     val dotEnd = pillLeftEdgeDp + statusDotMinStartDp(heightDp, leadingInsetDp, onRight) + statusDotBoxDp(heightDp)
     val limit = cameraLeftEdgeDp - statusDotCameraGapDp(heightDp, onRight)
     return kotlin.math.ceil(dotEnd - limit).coerceAtLeast(0f).toInt()
@@ -2463,7 +2503,9 @@ internal fun statusDotStartDp(
     expanded: Boolean = false,
 ): Float {
     val minStart = statusDotMinStartDp(heightDp, leadingInsetDp, onRight)
-    if (cameraLeftEdgeDp == null) return minStart
+    if (cameraLeftEdgeDp == null) {
+        return minStart
+    }
     val fromCamera = cameraLeftEdgeDp - statusDotCameraGapDp(heightDp, onRight, expanded) - statusDotBoxDp(heightDp) -
         (pillLeftEdgeDp - growthDp)
     return maxOf(minStart, fromCamera)
@@ -3008,7 +3050,9 @@ private fun AnimatedStatusDot(
     modifier: Modifier = Modifier,
 ) {
     var lastColor by remember { mutableStateOf(Color.Transparent) }
-    if (color != null && color != lastColor) lastColor = color
+    if (color != null && color != lastColor) {
+        lastColor = color
+    }
     AnimatedVisibility(
         visible = color != null,
         modifier = modifier,
@@ -3362,7 +3406,9 @@ fun formatNotificationHeader(
 
 @Composable
 fun rememberRelativeTime(postTimeMs: Long?): String? {
-    if (postTimeMs == null) return null
+    if (postTimeMs == null) {
+        return null
+    }
     val context = LocalContext.current
     val relativeTime by produceState(
         initialValue = NotificationHeaderResolver.formatLocalizedRelativeTime(context, postTimeMs),
@@ -3423,12 +3469,18 @@ private fun notificationHeaderText(
 ): AnnotatedString? {
     val showApp = showAppName && !appName.isNullOrBlank()
     val showTime = showTimestamp && !relativeTime.isNullOrBlank()
-    if (!showApp && !showTime) return null
+    if (!showApp && !showTime) {
+        return null
+    }
     return buildAnnotatedString {
-        if (showApp) withStyle(SpanStyle(color = appNameColor)) { append(appName) }
+        if (showApp) {
+            withStyle(SpanStyle(color = appNameColor)) { append(appName) }
+        }
         if (showTime) {
             withStyle(SpanStyle(color = timestampColor)) {
-                if (showApp) append(" • ")
+                if (showApp) {
+                    append(" • ")
+                }
                 append(relativeTime)
             }
         }
@@ -3622,7 +3674,9 @@ private fun ExpandedContent(
                     val (progressBarColor, progressTrackColor) =
                         progressColors(appearance.progressBarColor?.resolve(eventColor, eventColor))
                     var lastProgressData by remember { mutableStateOf(progressData) }
-                    if (progressData != null) lastProgressData = progressData
+                    if (progressData != null) {
+                        lastProgressData = progressData
+                    }
                     AnimatedVisibility(visible = progressData != null && !progressData.isComplete) {
                         // Material's default indicator is a 4dp hairline at a fixed 240dp width,
                         // which reads as a stray line on the island. Span the text column and set
@@ -3663,24 +3717,26 @@ private fun ExpandedContent(
 
             if (hotspotCard != null) {
                 // Connected devices
-                if (hotspot.clients.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    val deviceFill = hotspotCard.deviceContainerColor?.resolve() ?: MaterialTheme.colorScheme.surfaceContainerHigh
-                    val deviceInk = hotspotCard.deviceTextColor?.resolve() ?: inkOn(deviceFill)
-                    hotspot.clients.forEachIndexed { index, mac ->
-                        Text(
-                            text = mac,
-                            color = deviceInk,
-                            fontSize = 15.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(
-                                    deviceFill,
-                                    groupedShape(isFirst = index == 0, isLast = index == hotspot.clients.lastIndex),
-                                )
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                        )
+                if (hotspot.clients.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        val deviceFill = hotspotCard.deviceContainerColor?.resolve() ?: MaterialTheme.colorScheme.surfaceContainerHigh
+                        val deviceInk = hotspotCard.deviceTextColor?.resolve() ?: inkOn(deviceFill)
+                        hotspot.clients.forEachIndexed { index, mac ->
+                            Text(
+                                text = mac,
+                                color = deviceInk,
+                                fontSize = 15.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        deviceFill,
+                                        groupedShape(isFirst = index == 0, isLast = index == hotspot.clients.lastIndex),
+                                    )
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                            )
+                        }
                     }
                 }
 
@@ -3737,7 +3793,11 @@ private fun ExpandedContent(
                         heightDp = appearance.actionButtonHeightDp,
                         alignment = appearance.actionButtonAlignment,
                         onChip = { action ->
-                            if (action.reply != null) onStartReply(action) else onAction(action)
+                            if (action.reply != null) {
+                                onStartReply(action)
+                            } else {
+                                onAction(action)
+                            }
                         },
                     )
                 }
@@ -3958,7 +4018,9 @@ private fun Modifier.pressScale(
                 // Grow the width by PRESS_EXPAND_DP on each side, expressed as a scale relative to the
                 // button's own measured width so layout stays put.
                 val extraPx = PRESS_EXPAND_DP.toPx() * 2f * progress
-                if (size.width > 0f) scaleX = (size.width + extraPx) / size.width
+                if (size.width > 0f) {
+                    scaleX = (size.width + extraPx) / size.width
+                }
             }
         }
     }
@@ -4030,7 +4092,11 @@ private fun ReplyRow(
     var text by remember { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
-    val send = { if (text.isNotBlank()) onSend(text.trim()) }
+    val send = {
+        if (text.isNotBlank()) {
+            onSend(text.trim())
+        }
+    }
 
     val cancelInteraction = remember { MutableInteractionSource() }
     val sendInteraction = remember { MutableInteractionSource() }
@@ -4128,7 +4194,9 @@ private fun SegmentedReplyRow(
             )
         }
         // Leading end-cap: cancel when it's on the left, otherwise the field itself.
-        if (cancelOnLeft) cancel(startCap)
+        if (cancelOnLeft) {
+            cancel(startCap)
+        }
         ReplyField(
             modifier = Modifier.weight(1f),
             text = text,
@@ -4140,7 +4208,9 @@ private fun SegmentedReplyRow(
             focusRequester = focusRequester,
             onSend = onSend,
         )
-        if (!cancelOnLeft) cancel(innerShape)
+        if (!cancelOnLeft) {
+            cancel(innerShape)
+        }
         val sendEnabled = text.isNotBlank()
         ReplySegmentButton(
             icon = Icons.AutoMirrored.Rounded.Send,

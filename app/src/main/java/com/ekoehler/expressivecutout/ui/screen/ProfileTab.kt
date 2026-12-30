@@ -212,7 +212,9 @@ private fun ProfileList(
             onSelect = { tag ->
                 if (tag != language) {
                     viewModel.setLanguage(tag)
-                    if (!AppLocale.appliedBySystem) (context as? Activity)?.recreate()
+                    if (!AppLocale.appliedBySystem) {
+                        (context as? Activity)?.recreate()
+                    }
                 }
             },
             shape = groupedShape()
@@ -971,7 +973,11 @@ private object RoundedStarShape : Shape {
             val r = radius * (1f + DEPTH * cos(POINTS * angle))
             val x = centerX + r * cos(angle)
             val y = centerY + r * sin(angle)
-            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            if (i == 0) {
+                path.moveTo(x, y)
+            } else {
+                path.lineTo(x, y)
+            }
         }
         path.close()
         return Outline.Generic(path)

@@ -422,11 +422,15 @@ internal fun AppIcon(packageName: String) {
     // Seeding from the cache means a row scrolled back into view paints its icon on the very first
     // frame — no null pass, no second composition, no package-manager round trip.
     val icon by produceState(initialValue = iconCache.get(packageName), packageName) {
-        if (value != null) return@produceState
+        if (value != null) {
+            return@produceState
+        }
         val loaded = withContext(Dispatchers.IO) {
             iconLoadLimit.withPermit { loadAppIcon(context, packageName) }
         }
-        if (loaded != null) iconCache.put(packageName, loaded)
+        if (loaded != null) {
+            iconCache.put(packageName, loaded)
+        }
         value = loaded
     }
     Box(

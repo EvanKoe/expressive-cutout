@@ -106,7 +106,9 @@ fun Bitmap.toArtImageBitmap(): ImageBitmap = scaledToMax(MAX_ART_PX).asImageBitm
  */
 private fun Bitmap.scaledToMax(maxPx: Int): Bitmap {
     val longest = maxOf(width, height)
-    if (longest <= maxPx) return this
+    if (longest <= maxPx) {
+        return this
+    }
     val scale = maxPx.toFloat() / longest
     return Bitmap.createScaledBitmap(this, (width * scale).toInt(), (height * scale).toInt(), true)
 }

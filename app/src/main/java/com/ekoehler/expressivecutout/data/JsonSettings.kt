@@ -67,7 +67,9 @@ object JsonSettings {
     suspend fun import(json: String, sections: Map<String, JsonSerializable>): ImportResult {
         val root = runCatching { JSONObject(json) }.getOrNull()
             ?: return ImportResult.NOT_A_SETTINGS_FILE
-        if (!looksLikeOurs(root, sections.keys)) return ImportResult.NOT_A_SETTINGS_FILE
+        if (!looksLikeOurs(root, sections.keys)) {
+            return ImportResult.NOT_A_SETTINGS_FILE
+        }
 
         return try {
             for ((label, store) in sections) {
@@ -87,7 +89,9 @@ object JsonSettings {
      * from being mistaken for a settings export.
      */
     private fun looksLikeOurs(root: JSONObject, knownSections: Set<String>): Boolean {
-        if (root.optString(FORMAT_KEY) == FORMAT_VALUE) return true
+        if (root.optString(FORMAT_KEY) == FORMAT_VALUE) {
+            return true
+        }
         val present = knownSections.count { root.optJSONObject(it) != null }
         return present >= MIN_SECTIONS_FOR_MATCH
     }

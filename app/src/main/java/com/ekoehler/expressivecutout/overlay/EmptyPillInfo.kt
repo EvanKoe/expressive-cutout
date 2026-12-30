@@ -97,7 +97,9 @@ internal fun emptyPillSideWidthsDp(
         val visible = settings.on(side).filter { it.isVisible(data) }
         val widths = visible.map { it.widthDp(heightDp, density, data) }
         val dots = if (side == InfoSide.LEFT) dotsLeftDp else dotsRightDp
-        if (widths.isEmpty() && dots <= 0f) return 0f
+        if (widths.isEmpty() && dots <= 0f) {
+            return 0f
+        }
         val gaps = visible.indices.sumOf { gapBeforeDp(visible.getOrNull(it - 1), visible[it], heightDp).toDouble() }.toFloat()
         val natural = widths.sum() + gaps + heightDp * EDGE_INSET_FRACTION + dots
         return if (visible.any { it.isFlexible }) max(natural, sideRoomDp) else natural
@@ -122,7 +124,9 @@ private fun gapBeforeDp(previous: SweWidget?, widget: SweWidget, heightDp: Int):
  */
 internal fun groupPosition(visible: List<SweWidget>, widget: SweWidget): SweGroupPosition {
     val index = visible.indexOf(widget)
-    if (index < 0 || !widget.hasBackground) return SweGroupPosition.SINGLE
+    if (index < 0 || !widget.hasBackground) {
+        return SweGroupPosition.SINGLE
+    }
     val joinsPrevious = visible.getOrNull(index - 1)?.hasBackground == true
     val joinsNext = visible.getOrNull(index + 1)?.hasBackground == true
     return when {
@@ -148,7 +152,9 @@ internal fun emptyPillEdgeInsetDp(heightDp: Int): Float = heightDp * EDGE_INSET_
  * side's widgets sit clear of them. Zero when no dot is lit.
  */
 internal fun emptyPillDotRoomDp(usage: PermissionUsage, heightDp: Int, vertical: Boolean): Float {
-    if (usage.count == 0) return 0f
+    if (usage.count == 0) {
+        return 0f
+    }
     return permissionDotRowWidthDp(usage, heightDp, vertical) + heightDp * DOT_GAP_FRACTION
 }
 

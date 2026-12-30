@@ -92,7 +92,9 @@ object Permissions {
     fun openShizuku(context: Context) {
         val launch = ShizukuState.installedManagerPackage(context)
             ?.let(context.packageManager::getLaunchIntentForPackage)
-        if (launch != null && context.startActivitySafely(launch)) return
+        if (launch != null && context.startActivitySafely(launch)) {
+            return
+        }
         context.startActivitySafely(Intent(Intent.ACTION_VIEW, Uri.parse(SHIZUKU_STORE_URL)))
     }
 
@@ -112,14 +114,20 @@ object Permissions {
             Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
         ).orEmpty()
         val commands = buildList {
-            if (!isNotificationAccessGranted(context)) add("cmd notification allow_listener $listener")
+            if (!isNotificationAccessGranted(context)) {
+                add("cmd notification allow_listener $listener")
+            }
             if (!isAccessibilityGranted(context)) {
                 val services = listOf(enabledServices, accessibility).filter { it.isNotEmpty() }
                 add("settings put secure enabled_accessibility_services '${services.joinToString(":")}'")
                 add("settings put secure accessibility_enabled 1")
             }
-            if (!isBatteryOptimizationIgnored(context)) add("dumpsys deviceidle whitelist +$pkg")
-            if (!isPhoneStateGranted(context)) add("pm grant $pkg $PHONE_STATE")
+            if (!isBatteryOptimizationIgnored(context)) {
+                add("dumpsys deviceidle whitelist +$pkg")
+            }
+            if (!isPhoneStateGranted(context)) {
+                add("pm grant $pkg $PHONE_STATE")
+            }
         }
         return commands.all(ShizukuState::runAsShell)
     }

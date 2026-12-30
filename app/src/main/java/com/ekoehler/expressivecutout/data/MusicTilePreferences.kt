@@ -300,52 +300,106 @@ class MusicTilePreferences(private val context: Context) : JsonSerializable {
     override suspend fun fromJson(json: String) {
         val obj = JSONObject(json)
         context.musicTileDataStore.edit { prefs ->
-            if (obj.has("showAlbumArt")) prefs[SHOW_ALBUM_ART] = obj.getBoolean("showAlbumArt")
-            if (obj.has("showAlbumBackground")) prefs[SHOW_ALBUM_BACKGROUND] = obj.getBoolean("showAlbumBackground")
+            if (obj.has("showAlbumArt")) {
+                prefs[SHOW_ALBUM_ART] = obj.getBoolean("showAlbumArt")
+            }
+            if (obj.has("showAlbumBackground")) {
+                prefs[SHOW_ALBUM_BACKGROUND] = obj.getBoolean("showAlbumBackground")
+            }
             if (obj.has("albumBackgroundDim")) {
                 prefs[ALBUM_BACKGROUND_DIM] = obj.optDouble("albumBackgroundDim").toFloat().coerceIn(0f, 1f)
             }
-            if (obj.has("albumBackgroundBlur")) prefs[ALBUM_BACKGROUND_BLUR] = obj.getBoolean("albumBackgroundBlur")
+            if (obj.has("albumBackgroundBlur")) {
+                prefs[ALBUM_BACKGROUND_BLUR] = obj.getBoolean("albumBackgroundBlur")
+            }
             if (obj.has("albumBackgroundBlurRadius")) {
                 prefs[ALBUM_BACKGROUND_BLUR_RADIUS] = obj.getInt("albumBackgroundBlurRadius")
                     .coerceIn(MusicButtonStyle.MIN_BLUR_RADIUS, MusicButtonStyle.MAX_BLUR_RADIUS)
             }
-            if (obj.has("rotateAlbumArt")) prefs[ROTATE_ALBUM_ART] = obj.getBoolean("rotateAlbumArt")
-            if (obj.has("circleCover")) prefs[CIRCLE_COVER] = obj.getBoolean("circleCover")
-            if (obj.has("albumArtStroke")) prefs[ALBUM_ART_STROKE] = obj.getBoolean("albumArtStroke")
+            if (obj.has("rotateAlbumArt")) {
+                prefs[ROTATE_ALBUM_ART] = obj.getBoolean("rotateAlbumArt")
+            }
+            if (obj.has("circleCover")) {
+                prefs[CIRCLE_COVER] = obj.getBoolean("circleCover")
+            }
+            if (obj.has("albumArtStroke")) {
+                prefs[ALBUM_ART_STROKE] = obj.getBoolean("albumArtStroke")
+            }
             if (obj.has("albumArtStrokeColor")) {
                 val raw = if (obj.isNull("albumArtStrokeColor")) null else obj.optString("albumArtStrokeColor")
                 val color = CutoutColor.deserialize(raw)
-                if (color == null) prefs.remove(ALBUM_ART_STROKE_COLOR) else prefs[ALBUM_ART_STROKE_COLOR] = color.serialize()
+                if (color == null) {
+                    prefs.remove(ALBUM_ART_STROKE_COLOR)
+                } else {
+                    prefs[ALBUM_ART_STROKE_COLOR] = color.serialize()
+                }
             }
             if (obj.has("coverFallbackColor")) {
                 val raw = if (obj.isNull("coverFallbackColor")) null else obj.optString("coverFallbackColor")
                 val color = CutoutColor.deserialize(raw)
-                if (color == null) prefs.remove(COVER_FALLBACK_COLOR) else prefs[COVER_FALLBACK_COLOR] = color.serialize()
+                if (color == null) {
+                    prefs.remove(COVER_FALLBACK_COLOR)
+                } else {
+                    prefs[COVER_FALLBACK_COLOR] = color.serialize()
+                }
             }
-            if (obj.has("expandOnPlay")) prefs[EXPAND_ON_PLAY] = obj.getBoolean("expandOnPlay")
-            if (obj.has("visibleInPlayerApp")) prefs[VISIBLE_IN_PLAYER_APP] = obj.getBoolean("visibleInPlayerApp")
-            if (obj.has("showControls")) prefs[SHOW_CONTROLS] = obj.getBoolean("showControls")
-            if (obj.has("showProgress")) prefs[SHOW_PROGRESS] = obj.getBoolean("showProgress")
+            if (obj.has("expandOnPlay")) {
+                prefs[EXPAND_ON_PLAY] = obj.getBoolean("expandOnPlay")
+            }
+            if (obj.has("visibleInPlayerApp")) {
+                prefs[VISIBLE_IN_PLAYER_APP] = obj.getBoolean("visibleInPlayerApp")
+            }
+            if (obj.has("showControls")) {
+                prefs[SHOW_CONTROLS] = obj.getBoolean("showControls")
+            }
+            if (obj.has("showProgress")) {
+                prefs[SHOW_PROGRESS] = obj.getBoolean("showProgress")
+            }
             if (obj.has("progressColor")) {
                 val raw = if (obj.isNull("progressColor")) null else obj.optString("progressColor")
                 val color = CutoutColor.deserialize(raw)
-                if (color == null) prefs.remove(PROGRESS_COLOR) else prefs[PROGRESS_COLOR] = color.serialize()
+                if (color == null) {
+                    prefs.remove(PROGRESS_COLOR)
+                } else {
+                    prefs[PROGRESS_COLOR] = color.serialize()
+                }
             }
-            if (obj.has("miniPlayer")) prefs[MINI_PLAYER] = obj.getBoolean("miniPlayer")
-            if (obj.has("rightButton")) prefs[RIGHT_BUTTON] = obj.getBoolean("rightButton")
+            if (obj.has("miniPlayer")) {
+                prefs[MINI_PLAYER] = obj.getBoolean("miniPlayer")
+            }
+            if (obj.has("rightButton")) {
+                prefs[RIGHT_BUTTON] = obj.getBoolean("rightButton")
+            }
             runCatching { MusicRightButtonAction.valueOf(obj.optString("rightButtonAction")) }
                 .getOrNull()
                 ?.let { prefs[RIGHT_BUTTON_ACTION] = it.name }
-            if (obj.has("playPauseExpand")) prefs[PLAY_PAUSE_EXPAND] = obj.getBoolean("playPauseExpand")
-            if (obj.has("playPauseText")) prefs[PLAY_PAUSE_TEXT] = obj.getBoolean("playPauseText")
-            if (obj.has("playPauseTextWidth")) prefs[PLAY_PAUSE_TEXT_WIDTH] = obj.textWidth("playPauseTextWidth")
-            if (obj.has("previousExpand")) prefs[PREVIOUS_EXPAND] = obj.getBoolean("previousExpand")
-            if (obj.has("previousText")) prefs[PREVIOUS_TEXT] = obj.getBoolean("previousText")
-            if (obj.has("previousTextWidth")) prefs[PREVIOUS_TEXT_WIDTH] = obj.textWidth("previousTextWidth")
-            if (obj.has("nextExpand")) prefs[NEXT_EXPAND] = obj.getBoolean("nextExpand")
-            if (obj.has("nextText")) prefs[NEXT_TEXT] = obj.getBoolean("nextText")
-            if (obj.has("nextTextWidth")) prefs[NEXT_TEXT_WIDTH] = obj.textWidth("nextTextWidth")
+            if (obj.has("playPauseExpand")) {
+                prefs[PLAY_PAUSE_EXPAND] = obj.getBoolean("playPauseExpand")
+            }
+            if (obj.has("playPauseText")) {
+                prefs[PLAY_PAUSE_TEXT] = obj.getBoolean("playPauseText")
+            }
+            if (obj.has("playPauseTextWidth")) {
+                prefs[PLAY_PAUSE_TEXT_WIDTH] = obj.textWidth("playPauseTextWidth")
+            }
+            if (obj.has("previousExpand")) {
+                prefs[PREVIOUS_EXPAND] = obj.getBoolean("previousExpand")
+            }
+            if (obj.has("previousText")) {
+                prefs[PREVIOUS_TEXT] = obj.getBoolean("previousText")
+            }
+            if (obj.has("previousTextWidth")) {
+                prefs[PREVIOUS_TEXT_WIDTH] = obj.textWidth("previousTextWidth")
+            }
+            if (obj.has("nextExpand")) {
+                prefs[NEXT_EXPAND] = obj.getBoolean("nextExpand")
+            }
+            if (obj.has("nextText")) {
+                prefs[NEXT_TEXT] = obj.getBoolean("nextText")
+            }
+            if (obj.has("nextTextWidth")) {
+                prefs[NEXT_TEXT_WIDTH] = obj.textWidth("nextTextWidth")
+            }
 
             obj.optJSONObject("skipButton")?.applyButton(
                 prefs, SKIP_COLOR, SKIP_OPACITY, SKIP_CORNER, SKIP_FILLED, SKIP_BLUR, SKIP_BLUR_RADIUS,
@@ -374,15 +428,29 @@ class MusicTilePreferences(private val context: Context) : JsonSerializable {
         if (has("color")) {
             val raw = if (isNull("color")) null else optString("color")
             val color = CutoutColor.deserialize(raw)
-            if (color == null) prefs.remove(colorKey) else prefs[colorKey] = color.serialize()
+            if (color == null) {
+                prefs.remove(colorKey)
+            } else {
+                prefs[colorKey] = color.serialize()
+            }
         }
-        if (has("opacity")) prefs[opacityKey] = optDouble("opacity").toFloat().coerceIn(0f, 1f)
-        if (has("cornerPercent")) prefs[cornerKey] = getInt("cornerPercent")
-            .coerceIn(MusicButtonStyle.MIN_CORNER_PERCENT, MusicButtonStyle.MAX_CORNER_PERCENT)
-        if (has("filled")) prefs[filledKey] = getBoolean("filled")
-        if (has("blur")) prefs[blurKey] = getBoolean("blur")
-        if (has("blurRadius")) prefs[blurRadiusKey] = getInt("blurRadius")
-            .coerceIn(MusicButtonStyle.MIN_BLUR_RADIUS, MusicButtonStyle.MAX_BLUR_RADIUS)
+        if (has("opacity")) {
+            prefs[opacityKey] = optDouble("opacity").toFloat().coerceIn(0f, 1f)
+        }
+        if (has("cornerPercent")) {
+            prefs[cornerKey] = getInt("cornerPercent")
+                .coerceIn(MusicButtonStyle.MIN_CORNER_PERCENT, MusicButtonStyle.MAX_CORNER_PERCENT)
+        }
+        if (has("filled")) {
+            prefs[filledKey] = getBoolean("filled")
+        }
+        if (has("blur")) {
+            prefs[blurKey] = getBoolean("blur")
+        }
+        if (has("blurRadius")) {
+            prefs[blurRadiusKey] = getInt("blurRadius")
+                .coerceIn(MusicButtonStyle.MIN_BLUR_RADIUS, MusicButtonStyle.MAX_BLUR_RADIUS)
+        }
     }
 
     suspend fun setShowAlbumArt(enabled: Boolean) = context.musicTileDataStore.edit {
@@ -451,7 +519,11 @@ class MusicTilePreferences(private val context: Context) : JsonSerializable {
 
     /** A null [color] clears the override, restoring the skip buttons' plain default look. */
     suspend fun setSkipColor(color: CutoutColor?) = context.musicTileDataStore.edit {
-        if (color == null) it.remove(SKIP_COLOR) else it[SKIP_COLOR] = color.serialize()
+        if (color == null) {
+            it.remove(SKIP_COLOR)
+        } else {
+            it[SKIP_COLOR] = color.serialize()
+        }
     }
 
     /** Clamps to 0f..1f, the range the opacity slider offers. */
@@ -485,7 +557,11 @@ class MusicTilePreferences(private val context: Context) : JsonSerializable {
 
     /** A null [color] clears the override, restoring the play/pause button's accent default. */
     suspend fun setPlayPauseColor(color: CutoutColor?) = context.musicTileDataStore.edit {
-        if (color == null) it.remove(PLAY_PAUSE_COLOR) else it[PLAY_PAUSE_COLOR] = color.serialize()
+        if (color == null) {
+            it.remove(PLAY_PAUSE_COLOR)
+        } else {
+            it[PLAY_PAUSE_COLOR] = color.serialize()
+        }
     }
 
     /** Clamps to 0f..1f, the range the opacity slider offers. */

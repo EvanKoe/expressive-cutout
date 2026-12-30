@@ -112,7 +112,9 @@ fun ExpressivePillRow(
         val fullyVisible = item != null &&
             item.offset >= info.viewportStartOffset &&
             item.offset + item.size <= info.viewportEndOffset
-        if (!fullyVisible) listState.animateScrollToItem(selectedIndex)
+        if (!fullyVisible) {
+            listState.animateScrollToItem(selectedIndex)
+        }
     }
 
     LazyRow(
