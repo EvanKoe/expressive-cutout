@@ -58,7 +58,11 @@ fun TestingScreen(contentPadding: PaddingValues) {
     var pendingPost by remember { mutableStateOf<(() -> Unit)?>(null) }
     val postPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) { granted -> if (granted) pendingPost?.invoke() }
+    ) { granted ->
+        if (granted) {
+            pendingPost?.invoke()
+        }
+    }
 
     fun postWithPermission(send: () -> Unit) {
         if (TestNotifier.canPost(context)) {

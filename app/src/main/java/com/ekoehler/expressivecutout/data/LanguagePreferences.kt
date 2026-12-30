@@ -57,7 +57,9 @@ class LanguagePreferences(private val context: Context) : JsonSerializable {
 
     /** The tag Android 13+ holds for us, or null below it and when the user never chose one. */
     private fun systemTag(): String? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return null
+        }
         val locales = context.getSystemService(LocaleManager::class.java)?.applicationLocales
         return locales?.takeUnless { it.isEmpty }?.get(0)?.toLanguageTag()
     }
@@ -70,7 +72,9 @@ class LanguagePreferences(private val context: Context) : JsonSerializable {
     /** Applies { language: string } exported by [toJson]; an unshipped language is ignored. */
     override suspend fun fromJson(json: String) {
         val tag = JSONObject(json).optString("language").takeIf { it.isNotEmpty() } ?: return
-        if (AppLanguages.supported(context).none { it.tag == tag }) return
+        if (AppLanguages.supported(context).none { it.tag == tag }) {
+            return
+        }
         setLanguage(tag)
     }
 

@@ -123,16 +123,32 @@ class PhoneTilePreferences(private val context: Context) : JsonSerializable {
     override suspend fun fromJson(json: String) {
         val obj = JSONObject(json)
         context.phoneTileDataStore.edit {
-            if (obj.has("showPhoto")) it[SHOW_PHOTO] = obj.getBoolean("showPhoto")
-            if (obj.has("showDuration")) it[SHOW_DURATION] = obj.getBoolean("showDuration")
-            if (obj.has("showActions")) it[SHOW_ACTIONS] = obj.getBoolean("showActions")
-            if (obj.has("showButtonLabels")) it[SHOW_BUTTON_LABELS] = obj.getBoolean("showButtonLabels")
-            if (obj.has("expandedIncomingLayout")) it[EXPANDED_INCOMING] = obj.getBoolean("expandedIncomingLayout")
-            if (obj.has("miniCall")) it[MINI_CALL] = obj.getBoolean("miniCall")
+            if (obj.has("showPhoto")) {
+                it[SHOW_PHOTO] = obj.getBoolean("showPhoto")
+            }
+            if (obj.has("showDuration")) {
+                it[SHOW_DURATION] = obj.getBoolean("showDuration")
+            }
+            if (obj.has("showActions")) {
+                it[SHOW_ACTIONS] = obj.getBoolean("showActions")
+            }
+            if (obj.has("showButtonLabels")) {
+                it[SHOW_BUTTON_LABELS] = obj.getBoolean("showButtonLabels")
+            }
+            if (obj.has("expandedIncomingLayout")) {
+                it[EXPANDED_INCOMING] = obj.getBoolean("expandedIncomingLayout")
+            }
+            if (obj.has("miniCall")) {
+                it[MINI_CALL] = obj.getBoolean("miniCall")
+            }
             if (obj.has("iconContainerColor")) {
                 val raw = if (obj.isNull("iconContainerColor")) null else obj.optString("iconContainerColor")
                 val color = CutoutColor.deserialize(raw)
-                if (color == null) it.remove(ICON_CONTAINER_COLOR) else it[ICON_CONTAINER_COLOR] = color.serialize()
+                if (color == null) {
+                    it.remove(ICON_CONTAINER_COLOR)
+                } else {
+                    it[ICON_CONTAINER_COLOR] = color.serialize()
+                }
             }
             if (obj.has("hangUpColor") && !obj.isNull("hangUpColor")) {
                 CutoutColor.deserialize(obj.optString("hangUpColor"))?.let { c -> it[HANG_UP_COLOR] = c.serialize() }
@@ -178,7 +194,11 @@ class PhoneTilePreferences(private val context: Context) : JsonSerializable {
 
     /** A null [color] clears the override, restoring the default accent-tinted icon container. */
     suspend fun setIconContainerColor(color: CutoutColor?) = context.phoneTileDataStore.edit {
-        if (color == null) it.remove(ICON_CONTAINER_COLOR) else it[ICON_CONTAINER_COLOR] = color.serialize()
+        if (color == null) {
+            it.remove(ICON_CONTAINER_COLOR)
+        } else {
+            it[ICON_CONTAINER_COLOR] = color.serialize()
+        }
     }
 
     suspend fun setHangUpColor(color: CutoutColor) = context.phoneTileDataStore.edit {

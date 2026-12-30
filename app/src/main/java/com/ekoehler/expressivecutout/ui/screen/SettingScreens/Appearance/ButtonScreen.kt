@@ -388,7 +388,9 @@ private fun ReplyInputPreview(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (segmented) 4.dp else 10.dp),
     ) {
-        if (cancelOnLeft) cancel()
+        if (cancelOnLeft) {
+            cancel()
+        }
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -406,7 +408,9 @@ private fun ReplyInputPreview(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (!cancelOnLeft) cancel()
+        if (!cancelOnLeft) {
+            cancel()
+        }
         val send = MaterialTheme.colorScheme.primary
         Box(
             modifier = Modifier

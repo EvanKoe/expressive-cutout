@@ -57,11 +57,17 @@ sealed interface CenterShortcut {
 
         /** Round-trips a single [encode]d shortcut; returns null for an unknown tag or dropped enum. */
         fun decode(raw: String): CenterShortcut? {
-            if (raw == TORCH_TAG) return Torch
+            if (raw == TORCH_TAG) {
+                return Torch
+            }
             val index = raw.indexOf(SEPARATOR)
-            if (index <= 0) return null
+            if (index <= 0) {
+                return null
+            }
             val value = raw.substring(index + 1)
-            if (value.isEmpty()) return null
+            if (value.isEmpty()) {
+                return null
+            }
             return when (raw.substring(0, index)) {
                 GLOBAL_TAG -> runCatching { GlobalAction.valueOf(value) }.getOrNull()?.let(::Global)
                 PANEL_TAG -> runCatching { SettingsPanel.valueOf(value) }.getOrNull()?.let(::Panel)
@@ -76,7 +82,9 @@ sealed interface CenterShortcut {
 
         /** Unpacks [encodeList]; a null/blank value (never customised) yields [DEFAULTS]. */
         fun decodeList(raw: String?): List<CenterShortcut> {
-            if (raw.isNullOrBlank()) return DEFAULTS
+            if (raw.isNullOrBlank()) {
+                return DEFAULTS
+            }
             return raw.split(LIST_SEPARATOR).mapNotNull { if (it.isBlank()) null else decode(it) }
         }
 

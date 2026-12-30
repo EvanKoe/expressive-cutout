@@ -252,13 +252,17 @@ fun IslandDimensions.asEmptyInfoCutout(
     cameraRightEdgeDp: Float? = null,
     centerIfFits: Boolean = false,
 ): IslandDimensions {
-    if (leftDp <= 0f && rightDp <= 0f) return this
+    if (leftDp <= 0f && rightDp <= 0f) {
+        return this
+    }
     val cameraRight = cameraRightEdgeDp ?: DEFAULT_CAMERA_RADIUS_DP
     if (centerIfFits) {
         val halfDp = displayWidthDp * widthPercent / 200f
         val leftRoom = halfDp - offsetXDp - cameraRight - TINY_CAMERA_GAP_DP
         val rightRoom = halfDp + offsetXDp - cameraRight - TINY_CAMERA_GAP_DP
-        if (leftDp <= leftRoom && rightDp <= rightRoom) return this
+        if (leftDp <= leftRoom && rightDp <= rightRoom) {
+            return this
+        }
     }
     val needed = leftDp + cameraRight * 2f + rightDp + TINY_CAMERA_GAP_DP * 2f + EMPTY_INFO_SAFETY_DP
     val currentDp = displayWidthDp * widthPercent / 100f

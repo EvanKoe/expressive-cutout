@@ -47,7 +47,9 @@ object CenterShortcutExecutor {
      * rather than letting the framework reject it.
      */
     private fun performGlobal(shortcut: CenterShortcut.Global): Boolean {
-        if (Build.VERSION.SDK_INT < shortcut.action.minSdk) return false
+        if (Build.VERSION.SDK_INT < shortcut.action.minSdk) {
+            return false
+        }
         return CutoutAccessibilityService.performGlobal(shortcut.action.action)
     }
 
@@ -109,7 +111,9 @@ object CenterShortcutExecutor {
             val callback = object : CameraManager.TorchCallback() {
                 override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
                     runCatching { cameraManager.unregisterTorchCallback(this) }
-                    if (continuation.isActive) continuation.resume(cameraId to enabled)
+                    if (continuation.isActive) {
+                        continuation.resume(cameraId to enabled)
+                    }
                 }
             }
             cameraManager.registerTorchCallback(context.mainExecutor, callback)

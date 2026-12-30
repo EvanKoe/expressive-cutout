@@ -153,10 +153,18 @@ class LockEventStatusTest {
             isLockEventEnabled: Boolean,
             cutoutEnabled: Boolean,
         ): String? {
-            if (hasCall) return "call"
-            if (hasMusic) return "music"
-            if (hasTimer) return "timer"
-            if (isDeviceLocked && isLockEventEnabled && cutoutEnabled) return "lock"
+            if (hasCall) {
+                return "call"
+            }
+            if (hasMusic) {
+                return "music"
+            }
+            if (hasTimer) {
+                return "timer"
+            }
+            if (isDeviceLocked && isLockEventEnabled && cutoutEnabled) {
+                return "lock"
+            }
             return null
         }
 

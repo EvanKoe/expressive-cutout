@@ -21,7 +21,9 @@ class ChargingCompleteLogicTest {
         cap: Int,
         isPlugged: Boolean,
     ): Boolean {
-        if (!isPlugged) return false
+        if (!isPlugged) {
+            return false
+        }
         val isStatusFull = status == BatteryManager.BATTERY_STATUS_FULL
         val isCapReached = (cap < 100 && level >= cap) || (cap == 100 && level >= 100)
         val isChargingStoppedAtCap = isCapReached && (

@@ -337,7 +337,9 @@ internal fun ShowsWhenEmptyScreen(
 /** Moves the item at [index] by [delta] positions, returning the list unchanged if out of range. */
 private fun <T> List<T>.moved(index: Int, delta: Int): List<T> {
     val target = index + delta
-    if (index !in indices || target !in indices) return this
+    if (index !in indices || target !in indices) {
+        return this
+    }
     return toMutableList().apply { add(target, removeAt(index)) }
 }
 

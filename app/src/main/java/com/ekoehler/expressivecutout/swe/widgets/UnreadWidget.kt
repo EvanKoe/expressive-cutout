@@ -344,7 +344,11 @@ private object StarBadgeShape : Shape {
             val r = radius * (1f - STAR_DEPTH + STAR_DEPTH * cos(STAR_LOBES * angle).toFloat())
             val x = size.width / 2f + r * cos(angle).toFloat()
             val y = size.height / 2f + r * sin(angle).toFloat()
-            if (step == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            if (step == 0) {
+                path.moveTo(x, y)
+            } else {
+                path.lineTo(x, y)
+            }
         }
         path.close()
         return Outline.Generic(path)

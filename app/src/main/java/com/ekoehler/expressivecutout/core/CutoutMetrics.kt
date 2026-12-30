@@ -37,7 +37,9 @@ object CutoutMetrics {
      * is only as wide as the pill, so insets-relative coordinates would move with it.
      */
     fun displayCutoutBoundsPx(context: Context): RectF? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            return null
+        }
         // Deliberately not context.display: the island is driven from an accessibility service,
         // whose Context is not associated with a display and throws on that call.
         val display = context.getSystemService(DisplayManager::class.java)
@@ -51,13 +53,17 @@ object CutoutMetrics {
      * the largest of its bounding rectangles.
      */
     private fun boundsOf(cutout: android.view.DisplayCutout?): RectF? {
-        if (cutout == null) return null
+        if (cutout == null) {
+            return null
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val path = cutout.cutoutPath
             if (path != null) {
                 val bounds = RectF()
                 path.computeBounds(bounds, true)
-                if (!bounds.isEmpty) return bounds
+                if (!bounds.isEmpty) {
+                    return bounds
+                }
             }
         }
         val rect = cutout.boundingRects.maxByOrNull { it.width() * it.height() } ?: return null
@@ -70,7 +76,9 @@ object CutoutMetrics {
      * for the expanded island so its corners echo the phone's own.
      */
     fun screenCornerRadiusPx(view: View): Int? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return null
+        }
         val insets = view.rootWindowInsets ?: return null
         return listOf(
             RoundedCorner.POSITION_TOP_LEFT,

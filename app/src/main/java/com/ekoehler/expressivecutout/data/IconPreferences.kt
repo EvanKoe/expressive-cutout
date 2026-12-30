@@ -66,8 +66,11 @@ class IconPreferences(private val context: Context) : JsonSerializable {
         context.iconDataStore.edit { prefs ->
             SystemEventType.entries.forEach { type ->
                 val source = decoded[type]
-                if (source != null) prefs[type.preferenceKey] = source.encode()
-                else prefs.remove(type.preferenceKey)
+                if (source != null) {
+                    prefs[type.preferenceKey] = source.encode()
+                } else {
+                    prefs.remove(type.preferenceKey)
+                }
             }
         }
     }

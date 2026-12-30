@@ -262,7 +262,11 @@ private fun ColorSpecPicker(
     fun pickDynamic(role: DynamicRole) = onChange(ColorSpec.Dynamic(role, opacity))
 
     fun toggleOledBlack(enabled: Boolean) {
-        if (enabled) pickFixed(OledBlackArgb) else pickDynamic(DynamicRole.PRIMARY)
+        if (enabled) {
+            pickFixed(OledBlackArgb)
+        } else {
+            pickDynamic(DynamicRole.PRIMARY)
+        }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

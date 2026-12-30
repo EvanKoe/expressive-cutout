@@ -31,10 +31,14 @@ sealed interface IconSource {
 
         fun decode(raw: String): IconSource? {
             val index = raw.indexOf(SEPARATOR)
-            if (index <= 0) return null
+            if (index <= 0) {
+                return null
+            }
             val tag = raw.substring(0, index)
             val value = raw.substring(index + 1)
-            if (value.isEmpty()) return null
+            if (value.isEmpty()) {
+                return null
+            }
             return when (tag) {
                 IMAGE_TAG -> Image(value)
                 MATERIAL_TAG -> Material(value)

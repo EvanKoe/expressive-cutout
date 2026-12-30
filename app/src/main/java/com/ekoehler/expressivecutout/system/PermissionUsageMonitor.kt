@@ -159,17 +159,23 @@ object PermissionUsageMonitor {
      */
     private fun read(ownPackage: String): PermissionUsage = runCatching {
         val codes = watchedCodes ?: resolveWatchedCodes().also { watchedCodes = it }
-        if (codes.isEmpty()) return PermissionUsage()
+        if (codes.isEmpty()) {
+            return PermissionUsage()
+        }
         val appOps = service ?: buildService().also { service = it }
 
         var microphone = false
         var camera = false
         var location = false
         for (packageOps in appOps.packagesForOps(codes)) {
-            if (packageOps.call("getPackageName") == ownPackage) continue
+            if (packageOps.call("getPackageName") == ownPackage) {
+                continue
+            }
             val entries = packageOps.call("getOps") as? List<*> ?: continue
             for (entry in entries.filterNotNull()) {
-                if (entry.call("isRunning") != true) continue
+                if (entry.call("isRunning") != true) {
+                    continue
+                }
                 when (WATCHED_OPS[entry.call("getOpStr")]) {
                     UsageKind.MICROPHONE -> microphone = true
                     UsageKind.CAMERA -> camera = true

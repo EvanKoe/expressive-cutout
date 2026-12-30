@@ -309,7 +309,9 @@ data class NetworkWidget(
     private fun widthFor(label: String?, heightDp: Int, density: Float): Float {
         val labelRoom = if (label.isNullOrEmpty()) 0f else labelDp(label, heightDp, density) + gapDp(heightDp)
         val content = labelRoom + badgeIconSizeFor(heightDp).value
-        if (backgroundColor == null) return content
+        if (backgroundColor == null) {
+            return content
+        }
         return maxOf(
             content + 2 * heightDp * BACKGROUND_PADDING_FRACTION,
             sweIconBadgeWidthDp(true, backgroundWidthPercent, heightDp),

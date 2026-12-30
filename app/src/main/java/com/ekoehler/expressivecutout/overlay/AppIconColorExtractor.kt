@@ -60,7 +60,9 @@ object AppIconColorExtractor {
                 pm.resolveActivity(launchIntent, 0)
             }
             val icon = resolveInfo?.activityInfo?.loadIcon(pm)
-            if (icon != null) return@runCatching icon
+            if (icon != null) {
+                return@runCatching icon
+            }
         }
         pm.getApplicationIcon(packageName)
     }.getOrNull()
@@ -68,7 +70,9 @@ object AppIconColorExtractor {
     private fun drawableToBitmap(drawable: Drawable, width: Int, height: Int): Bitmap {
         if (drawable is BitmapDrawable && drawable.bitmap != null) {
             val src = drawable.bitmap
-            if (src.width == width && src.height == height) return src
+            if (src.width == width && src.height == height) {
+                return src
+            }
             return Bitmap.createScaledBitmap(src, width, height, true)
         }
         val bitmap = createBitmap(width, height)
@@ -98,7 +102,9 @@ object AppIconColorExtractor {
         val hsv = FloatArray(3)
         for (pixel in pixels) {
             val alpha = AndroidColor.alpha(pixel)
-            if (alpha < 100) continue // Skip transparent pixels
+            if (alpha < 100) {
+                continue // Skip transparent pixels
+            }
 
             val r = AndroidColor.red(pixel)
             val g = AndroidColor.green(pixel)
@@ -116,7 +122,9 @@ object AppIconColorExtractor {
             sums[2] += b.toLong()
         }
 
-        if (buckets.isEmpty()) return null
+        if (buckets.isEmpty()) {
+            return null
+        }
 
         for ((key, count) in buckets) {
             val sums = representativeColors[key] ?: continue

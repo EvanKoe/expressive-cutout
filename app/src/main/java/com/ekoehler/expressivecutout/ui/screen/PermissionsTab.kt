@@ -82,7 +82,9 @@ fun PermissionsTab(contentPadding: PaddingValues) {
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) ShizukuState.refresh()
+            if (event == Lifecycle.Event.ON_RESUME) {
+                ShizukuState.refresh()
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -163,8 +165,11 @@ fun PermissionsTab(contentPadding: PaddingValues) {
                 description = stringResource(R.string.perm_shizuku_desc),
                 granted = shizuku == ShizukuStatus.READY,
                 onClick = {
-                    if (shizuku == ShizukuStatus.PERMISSION_REQUIRED) ShizukuState.requestPermission()
-                    else Permissions.openShizuku(context)
+                    if (shizuku == ShizukuStatus.PERMISSION_REQUIRED) {
+                        ShizukuState.requestPermission()
+                    } else {
+                        Permissions.openShizuku(context)
+                    }
                 },
             )
         }
@@ -360,7 +365,9 @@ private fun rememberPermissionStatus(): MutableState<PermissionStatus> {
     val status = remember { mutableStateOf(readPermissionStatus(context)) }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) status.value = readPermissionStatus(context)
+            if (event == Lifecycle.Event.ON_RESUME) {
+                status.value = readPermissionStatus(context)
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }

@@ -342,7 +342,9 @@ internal fun DrawScope.drawSamsungSquircleSideArc(
     fillColor: Color = SAMSUNG_ARC_FILL_COLOR,
     strokeColor: Color = SAMSUNG_ARC_STROKE_COLOR,
 ) {
-    if (alpha <= 0.01f) return
+    if (alpha <= 0.01f) {
+        return
+    }
     val path = samsungSquircleSideArcPath(
         pillLeft = pillLeft,
         pillTop = pillTop,
@@ -377,7 +379,9 @@ internal fun SamsungSideArcs(
     val totalWidth = pillWidth + overhang * 2
     Canvas(modifier = modifier.size(totalWidth, pillHeight)) {
         val pillH = size.height
-        if (pillH <= 0f) return@Canvas
+        if (pillH <= 0f) {
+            return@Canvas
+        }
         val geom = samsungSideArcGeometry(pillHeightPx = pillH, density = density)
         val strokePx = SAMSUNG_ARC_STROKE_WIDTH_DP.dp.toPx()
         val overhangPx = overhang.toPx()

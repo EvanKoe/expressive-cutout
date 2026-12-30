@@ -40,7 +40,9 @@ class CellSignalMonitor(private val context: Context) {
      * keeps the registration in place. A failure is logged and leaves the widget without a reading.
      */
     fun start() {
-        if (listener != null) return
+        if (listener != null) {
+            return
+        }
         val base = context.getSystemService<TelephonyManager>() ?: return
         val manager = runCatching {
             base.createForSubscriptionId(SubscriptionManager.getDefaultDataSubscriptionId())
@@ -75,7 +77,9 @@ class CellSignalMonitor(private val context: Context) {
         inService = true
         displayOverride = TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NONE
         CellBus.publish(null)
-        if (registered == null || manager == null) return
+        if (registered == null || manager == null) {
+            return
+        }
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 manager.unregisterTelephonyCallback(registered as TelephonyCallback)

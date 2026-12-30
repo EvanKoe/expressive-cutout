@@ -892,7 +892,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val list = s.on(side)
             val from = list.indexOfFirst { it.id == id }
             val to = from + delta
-            if (to !in list.indices) return@update s
+            if (to !in list.indices) {
+                return@update s
+            }
             s.withSide(side, list.toMutableList().apply { add(to, removeAt(from)) })
         }
     }
@@ -901,7 +903,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun setSweWidgetSide(id: String, side: InfoSide) = viewModelScope.launch {
         emptyPillInfoPreferences.update { s ->
             val from = s.sideOf(id) ?: return@update s
-            if (from == side) return@update s
+            if (from == side) {
+                return@update s
+            }
             val widget = s.on(from).first { it.id == id }
             s.withSide(from, s.on(from).filterNot { it.id == id }).withSide(side, s.on(side) + widget)
         }

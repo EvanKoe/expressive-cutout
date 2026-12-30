@@ -76,13 +76,19 @@ object ShizukuState {
      */
     private fun currentStatus(): ShizukuStatus {
         val context = appContext ?: return ShizukuStatus.NOT_INSTALLED
-        if (installedManagerPackage(context) == null) return ShizukuStatus.NOT_INSTALLED
+        if (installedManagerPackage(context) == null) {
+            return ShizukuStatus.NOT_INSTALLED
+        }
         // pingBinder is the only honest "is it running" check — the grant can read fine while the
         // process is gone, exactly like the accessibility service after an app update.
-        if (!runCatching { Shizuku.pingBinder() }.getOrDefault(false)) return ShizukuStatus.NOT_RUNNING
+        if (!runCatching { Shizuku.pingBinder() }.getOrDefault(false)) {
+            return ShizukuStatus.NOT_RUNNING
+        }
         // Pre-v11 Shizuku used a different, now-removed permission handshake; treat it as needing
         // attention rather than silently failing every privileged call.
-        if (Shizuku.isPreV11()) return ShizukuStatus.PERMISSION_REQUIRED
+        if (Shizuku.isPreV11()) {
+            return ShizukuStatus.PERMISSION_REQUIRED
+        }
         val granted = runCatching {
             Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
         }.getOrDefault(false)

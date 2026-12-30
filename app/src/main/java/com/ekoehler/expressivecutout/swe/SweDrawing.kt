@@ -52,7 +52,9 @@ private const val GROUP_INNER_CORNER_FRACTION = 0.06f
  * otherwise fully rounded on the outer ends of the run and small between neighbours.
  */
 internal fun sweBackgroundShape(position: SweGroupPosition, heightDp: Int, single: RoundedCornerShape): RoundedCornerShape {
-    if (position == SweGroupPosition.SINGLE) return single
+    if (position == SweGroupPosition.SINGLE) {
+        return single
+    }
     val outer = CornerSize(50)
     val inner = CornerSize((heightDp * GROUP_INNER_CORNER_FRACTION).dp)
     val start = if (position == SweGroupPosition.START) outer else inner

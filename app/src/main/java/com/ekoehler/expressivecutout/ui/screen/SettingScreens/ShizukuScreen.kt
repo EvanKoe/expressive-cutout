@@ -100,7 +100,9 @@ internal fun ShizukuScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) ShizukuState.refresh()
+            if (event == Lifecycle.Event.ON_RESUME) {
+                ShizukuState.refresh()
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -124,8 +126,11 @@ internal fun ShizukuScreen(
             ShizukuCard(
                 status = shizuku,
                 onClick = {
-                    if (shizuku == ShizukuStatus.PERMISSION_REQUIRED) ShizukuState.requestPermission()
-                    else Permissions.openShizuku(context)
+                    if (shizuku == ShizukuStatus.PERMISSION_REQUIRED) {
+                        ShizukuState.requestPermission()
+                    } else {
+                        Permissions.openShizuku(context)
+                    }
                 },
             )
         }

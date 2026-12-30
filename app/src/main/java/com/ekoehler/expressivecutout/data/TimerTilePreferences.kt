@@ -66,11 +66,17 @@ class TimerTilePreferences(private val context: Context) : JsonSerializable {
     override suspend fun fromJson(json: String) {
         val obj = JSONObject(json)
         context.timerTileDataStore.edit {
-            if (obj.has("showActions")) it[SHOW_ACTIONS] = obj.getBoolean("showActions")
+            if (obj.has("showActions")) {
+                it[SHOW_ACTIONS] = obj.getBoolean("showActions")
+            }
             if (obj.has("iconContainerColor")) {
                 val raw = if (obj.isNull("iconContainerColor")) null else obj.optString("iconContainerColor")
                 val color = CutoutColor.deserialize(raw)
-                if (color == null) it.remove(ICON_CONTAINER_COLOR) else it[ICON_CONTAINER_COLOR] = color.serialize()
+                if (color == null) {
+                    it.remove(ICON_CONTAINER_COLOR)
+                } else {
+                    it[ICON_CONTAINER_COLOR] = color.serialize()
+                }
             }
             if (obj.has("resetColor") && !obj.isNull("resetColor")) {
                 CutoutColor.deserialize(obj.optString("resetColor"))?.let { c -> it[RESET_COLOR] = c.serialize() }
@@ -87,7 +93,11 @@ class TimerTilePreferences(private val context: Context) : JsonSerializable {
 
     /** A null [color] clears the override, restoring the default accent-tinted icon container. */
     suspend fun setIconContainerColor(color: CutoutColor?) = context.timerTileDataStore.edit {
-        if (color == null) it.remove(ICON_CONTAINER_COLOR) else it[ICON_CONTAINER_COLOR] = color.serialize()
+        if (color == null) {
+            it.remove(ICON_CONTAINER_COLOR)
+        } else {
+            it[ICON_CONTAINER_COLOR] = color.serialize()
+        }
     }
 
     suspend fun setResetColor(color: CutoutColor) = context.timerTileDataStore.edit {

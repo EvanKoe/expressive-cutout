@@ -70,9 +70,13 @@ internal data class SamsungStackState(
     /** Removes the entry with [slotKey] (if present), keeping [activeIndex] pointing at a valid sibling. */
     fun removeBySlot(slotKey: String): SamsungStackState {
         val idx = entries.indexOfFirst { it.slotKey == slotKey }
-        if (idx < 0) return this
+        if (idx < 0) {
+            return this
+        }
         val updated = entries.toMutableList().apply { removeAt(idx) }
-        if (updated.isEmpty()) return SamsungStackState()
+        if (updated.isEmpty()) {
+            return SamsungStackState()
+        }
         val nextIndex = when {
             idx < activeIndex -> (activeIndex - 1).coerceIn(0, updated.lastIndex)
             else -> activeIndex.coerceAtMost(updated.lastIndex)
@@ -85,14 +89,18 @@ internal data class SamsungStackState(
      * pull the right sibling in on a left swipe), clamped to valid indices.
      */
     fun moveBy(delta: Int): SamsungStackState {
-        if (entries.size <= 1 || delta == 0) return this
+        if (entries.size <= 1 || delta == 0) {
+            return this
+        }
         val target = (activeIndex + delta).coerceIn(0, entries.lastIndex)
         return if (target == activeIndex) this else copy(activeIndex = target)
     }
 
     /** Updates the currently active entry in place, leaving order and focus unchanged. */
     fun replaceActive(transform: (SamsungStackEntry) -> SamsungStackEntry): SamsungStackState {
-        if (activeIndex !in entries.indices) return this
+        if (activeIndex !in entries.indices) {
+            return this
+        }
         val updated = entries.toMutableList().apply { set(activeIndex, transform(this[activeIndex])) }
         return copy(entries = updated)
     }

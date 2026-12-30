@@ -99,14 +99,18 @@ object CallNotificationParser {
 
     /** The [Person] a CallStyle notification names as the caller (API 31+), or null. */
     private fun person(extras: android.os.Bundle?): Person? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || extras == null) return null
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || extras == null) {
+            return null
+        }
         @Suppress("DEPRECATION")
         return extras.getParcelable(Notification.EXTRA_CALL_PERSON) as? Person
     }
 
     /** The CallStyle call type (API 31+), or 0 when unavailable. */
     private fun callType(extras: android.os.Bundle?): Int {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || extras == null) return 0
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || extras == null) {
+            return 0
+        }
         return extras.getInt(Notification.EXTRA_CALL_TYPE, 0)
     }
 

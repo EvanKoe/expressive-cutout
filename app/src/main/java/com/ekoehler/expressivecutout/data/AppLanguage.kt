@@ -58,7 +58,9 @@ object AppLanguages {
         val parser = context.resources.getXml(R.xml.locales_config)
         try {
             while (parser.next() != XmlPullParser.END_DOCUMENT) {
-                if (parser.eventType != XmlPullParser.START_TAG || parser.name != "locale") continue
+                if (parser.eventType != XmlPullParser.START_TAG || parser.name != "locale") {
+                    continue
+                }
                 parser.getAttributeValue(ANDROID_NS, "name")
                     ?.takeIf { it.isNotBlank() }
                     ?.let(tags::add)

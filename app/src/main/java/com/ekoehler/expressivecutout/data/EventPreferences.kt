@@ -182,28 +182,52 @@ class EventPreferences(private val context: Context) : JsonSerializable {
                 val name = type.name
                 enabled?.let { prefs[type.key] = it.optBoolean(name, true) }
                 durations?.let {
-                    if (it.has(name)) prefs[type.durationKey] = it.getInt(name) else prefs.remove(type.durationKey)
+                    if (it.has(name)) {
+                        prefs[type.durationKey] = it.getInt(name)
+                    } else {
+                        prefs.remove(type.durationKey)
+                    }
                 }
                 animated?.let {
-                    if (it.has(name)) prefs[type.animatedKey] = it.getBoolean(name) else prefs.remove(type.animatedKey)
+                    if (it.has(name)) {
+                        prefs[type.animatedKey] = it.getBoolean(name)
+                    } else {
+                        prefs.remove(type.animatedKey)
+                    }
                 }
                 persistent?.let {
-                    if (it.has(name)) prefs[type.persistentKey] = it.getBoolean(name) else prefs.remove(type.persistentKey)
+                    if (it.has(name)) {
+                        prefs[type.persistentKey] = it.getBoolean(name)
+                    } else {
+                        prefs.remove(type.persistentKey)
+                    }
                 }
                 loops?.let {
-                    if (it.has(name)) prefs[type.loopKey] = it.getBoolean(name) else prefs.remove(type.loopKey)
+                    if (it.has(name)) {
+                        prefs[type.loopKey] = it.getBoolean(name)
+                    } else {
+                        prefs.remove(type.loopKey)
+                    }
                 }
                 colors?.let {
                     val color = if (it.has(name) && !it.isNull(name)) CutoutColor.deserialize(it.optString(name)) else null
-                    if (color == null) prefs.remove(type.colorKey) else prefs[type.colorKey] = color.serialize()
+                    if (color == null) {
+                        prefs.remove(type.colorKey)
+                    } else {
+                        prefs[type.colorKey] = color.serialize()
+                    }
                 }
             }
-            if (obj.has("hotspotCountEnabled")) prefs[HOTSPOT_COUNT_ENABLED_KEY] = obj.getBoolean("hotspotCountEnabled")
+            if (obj.has("hotspotCountEnabled")) {
+                prefs[HOTSPOT_COUNT_ENABLED_KEY] = obj.getBoolean("hotspotCountEnabled")
+            }
             obj.optJSONObject("hotspotCountStyle")?.let { prefs[HOTSPOT_COUNT_STYLE_KEY] = it.toString() }
             obj.optString("hotspotTurnOffColor").takeIf { it.isNotEmpty() }?.let { prefs[HOTSPOT_TURN_OFF_COLOR_KEY] = it }
             obj.optString("hotspotDeviceContainerColor").takeIf { it.isNotEmpty() }?.let { prefs[HOTSPOT_DEVICE_CONTAINER_COLOR_KEY] = it }
             obj.optString("hotspotDeviceTextColor").takeIf { it.isNotEmpty() }?.let { prefs[HOTSPOT_DEVICE_TEXT_COLOR_KEY] = it }
-            if (obj.has("dynamicColor")) prefs[DYNAMIC_COLOR_KEY] = obj.getBoolean("dynamicColor")
+            if (obj.has("dynamicColor")) {
+                prefs[DYNAMIC_COLOR_KEY] = obj.getBoolean("dynamicColor")
+            }
             if (obj.has("dynamicColorRole") && !obj.isNull("dynamicColorRole")) {
                 runCatching { DynamicRole.valueOf(obj.optString("dynamicColorRole")) }.getOrNull()
                     ?.let { prefs[DYNAMIC_COLOR_ROLE_KEY] = it.name }
@@ -267,17 +291,29 @@ class EventPreferences(private val context: Context) : JsonSerializable {
 
     /** Stores [color] for the "Turn off" button, or clears it when null so the accent applies again. */
     suspend fun setHotspotTurnOffColor(color: CutoutColor?) = context.eventDataStore.edit {
-        if (color == null) it.remove(HOTSPOT_TURN_OFF_COLOR_KEY) else it[HOTSPOT_TURN_OFF_COLOR_KEY] = color.serialize()
+        if (color == null) {
+            it.remove(HOTSPOT_TURN_OFF_COLOR_KEY)
+        } else {
+            it[HOTSPOT_TURN_OFF_COLOR_KEY] = color.serialize()
+        }
     }
 
     /** Stores [color] for the connected-device rows' fill, or clears it when null so the default fill applies. */
     suspend fun setHotspotDeviceContainerColor(color: CutoutColor?) = context.eventDataStore.edit {
-        if (color == null) it.remove(HOTSPOT_DEVICE_CONTAINER_COLOR_KEY) else it[HOTSPOT_DEVICE_CONTAINER_COLOR_KEY] = color.serialize()
+        if (color == null) {
+            it.remove(HOTSPOT_DEVICE_CONTAINER_COLOR_KEY)
+        } else {
+            it[HOTSPOT_DEVICE_CONTAINER_COLOR_KEY] = color.serialize()
+        }
     }
 
     /** Stores [color] for the connected-device rows' text, or clears it when null so the readable ink applies. */
     suspend fun setHotspotDeviceTextColor(color: CutoutColor?) = context.eventDataStore.edit {
-        if (color == null) it.remove(HOTSPOT_DEVICE_TEXT_COLOR_KEY) else it[HOTSPOT_DEVICE_TEXT_COLOR_KEY] = color.serialize()
+        if (color == null) {
+            it.remove(HOTSPOT_DEVICE_TEXT_COLOR_KEY)
+        } else {
+            it[HOTSPOT_DEVICE_TEXT_COLOR_KEY] = color.serialize()
+        }
     }
 
     suspend fun setHotspotCountStyle(style: UnreadWidget) = context.eventDataStore.edit {

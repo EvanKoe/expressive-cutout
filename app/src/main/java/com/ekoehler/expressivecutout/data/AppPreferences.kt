@@ -105,7 +105,9 @@ class AppPreferences(private val context: Context) : JsonSerializable {
      * than a failure, so a settings file exported before this key existed still imports.
      */
     private fun JSONArray?.toStringSet(): Set<String> {
-        if (this == null) return emptySet()
+        if (this == null) {
+            return emptySet()
+        }
         return (0 until length()).mapNotNull { optString(it).takeIf { s -> s.isNotEmpty() } }.toSet()
     }
 }

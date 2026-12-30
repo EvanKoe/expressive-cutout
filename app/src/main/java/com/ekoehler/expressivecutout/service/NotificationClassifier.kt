@@ -12,7 +12,9 @@ object NotificationClassifier {
         isAmbient: Boolean = false,
         priority: Int = Notification.PRIORITY_DEFAULT,
     ): Boolean {
-        if (isAmbient) return true
+        if (isAmbient) {
+            return true
+        }
         if (importance != null && importance != NotificationManager.IMPORTANCE_UNSPECIFIED) {
             return importance < NotificationManager.IMPORTANCE_DEFAULT
         }

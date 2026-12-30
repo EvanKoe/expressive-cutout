@@ -82,7 +82,9 @@ internal fun permissionDotTrailingInsetDp(
     heightDp: Int,
     vertical: Boolean = false,
 ): Int {
-    if (usage.count == 0) return 0
+    if (usage.count == 0) {
+        return 0
+    }
     val room = permissionDotEndInsetDp(heightDp) +
         permissionDotRowWidthDp(usage, heightDp, vertical) +
         heightDp * DOT_GAP_FRACTION
@@ -94,7 +96,9 @@ internal fun permissionDotTrailingInsetDp(
  * can be shifted clear of it. Zero when there is nothing to draw.
  */
 internal fun permissionDotRowWidthDp(usage: PermissionUsage, heightDp: Int, vertical: Boolean = false): Int {
-    if (usage.count == 0) return 0
+    if (usage.count == 0) {
+        return 0
+    }
     // Stacked, the dots are only ever one wide however many are lit — and a smaller one at that.
     val count = if (vertical) 1 else usage.count
     val sizeFraction = if (vertical) VERTICAL_DOT_SIZE_FRACTION else DOT_SIZE_FRACTION
@@ -111,7 +115,9 @@ internal fun permissionDotRowWidthDp(usage: PermissionUsage, heightDp: Int, vert
  * no dot is lit.
  */
 internal fun permissionDotLeadingInsetDp(usage: PermissionUsage, heightDp: Int, vertical: Boolean = false): Int {
-    if (usage.count == 0) return 0
+    if (usage.count == 0) {
+        return 0
+    }
     return permissionDotRowWidthDp(usage, heightDp, vertical) + (heightDp * DOT_GAP_FRACTION).roundToInt()
 }
 

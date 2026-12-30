@@ -96,8 +96,11 @@ private fun DesignOption(
                 .aspectRatio(VIEW_WIDTH / VIEW_HEIGHT),
         ) {
             val scale = size.width / VIEW_WIDTH
-            if (design == ExpandedDesign.ISLAND) drawIsland(scale, body, inner, surface)
-            else drawNotchLike(scale, body, inner, surface)
+            if (design == ExpandedDesign.ISLAND) {
+                drawIsland(scale, body, inner, surface)
+            } else {
+                drawNotchLike(scale, body, inner, surface)
+            }
         }
 
         // Label

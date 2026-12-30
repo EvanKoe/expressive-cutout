@@ -50,7 +50,9 @@ class RecentColorPreferences(private val context: Context) : JsonSerializable {
      * [MAX_RECENT_COLORS] so a corrupted value degrades to a shorter list instead of an error.
      */
     private fun String?.toArgbList(): List<Long> {
-        if (isNullOrEmpty()) return emptyList()
+        if (isNullOrEmpty()) {
+            return emptyList()
+        }
         return split(SEPARATOR).mapNotNull { it.toLongOrNull() }.take(MAX_RECENT_COLORS)
     }
 
