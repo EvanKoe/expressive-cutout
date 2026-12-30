@@ -3,6 +3,7 @@ package com.ekoehler.expressivecutout.overlay
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.Icon
@@ -11,6 +12,7 @@ import android.util.Log
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.createBitmap
+import kotlin.math.roundToInt
 
 /** Log tag for the bitmap decoding below, which fails softly rather than throwing. */
 private const val TAG = "BitmapUtils"
@@ -39,6 +41,36 @@ fun Drawable.toImageBitmap(): ImageBitmap {
     setBounds(0, 0, canvas.width, canvas.height)
     draw(canvas)
     return bitmap.asImageBitmap()
+}
+
+/**
+ * Rasterises an app launcher [Drawable] full-bleed into a square [ImageBitmap] without applying the
+ * host launcher's circular/custom adaptive-icon mask, so Compose can clip it cleanly into any target
+ * silhouette (such as [OneUiSquircleShape]) with zero transparent corner cut-outs.
+ */
+fun Drawable.toFullBleedImageBitmap(): ImageBitmap {
+    if (this is AdaptiveIconDrawable) {
+        val size = MAX_ICON_PX
+        val bitmap = createBitmap(size, size)
+        val canvas = Canvas(bitmap)
+        // Android adaptive icon layers are 108dp around a 72dp visible viewport: the layer extends
+        // by 0.25 * visibleSize past each side (18 / 72 = 0.25).
+        val extra = (size * 0.25f).roundToInt()
+        background?.let { bg ->
+            val prev = bg.copyBounds()
+            bg.setBounds(-extra, -extra, size + extra, size + extra)
+            bg.draw(canvas)
+            bg.bounds = prev
+        }
+        foreground?.let { fg ->
+            val prev = fg.copyBounds()
+            fg.setBounds(-extra, -extra, size + extra, size + extra)
+            fg.draw(canvas)
+            fg.bounds = prev
+        }
+        return bitmap.asImageBitmap()
+    }
+    return toImageBitmap()
 }
 
 /**
