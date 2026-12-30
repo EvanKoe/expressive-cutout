@@ -430,19 +430,11 @@ internal fun CornerRadiusControls(
     val range = IslandDimensions.MIN_CORNER_DP.toFloat()..IslandDimensions.MAX_CORNER_DP.toFloat()
     val modes = CornerMode.entries
 
-    fun onCornerChanged(callback: (Float) -> Unit, newCorner: Float) {
-        if (newCorner >= 1) {
-            callback(newCorner)
-        }
-    }
-
     fun onAllChanged(newCorner: Float) {
-        if (newCorner >= 1) {
-            onTlChange(newCorner)
-            onBlChange(newCorner)
-            onBrChange(newCorner)
-            onTrChange(newCorner)
-        }
+        onTlChange(newCorner)
+        onBlChange(newCorner)
+        onBrChange(newCorner)
+        onTrChange(newCorner)
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -452,7 +444,7 @@ internal fun CornerRadiusControls(
                     label = stringResource(R.string.appearance_corner_bottom),
                     value = cornerBl,
                     range = range,
-                    onValueChange = { onCornerChanged(onBlChange, it); onCornerChanged(onBrChange, it) },
+                    onValueChange = { onBlChange(it); onBrChange(it) },
                     onCommit = onCommit,
                 )
             }
@@ -499,12 +491,7 @@ internal fun CornerRadiusControls(
                                 label = stringResource(R.string.appearance_corner_top),
                                 value = cornerTl,
                                 range = range,
-                                onValueChange = {
-                                    onCornerChanged(onTlChange, it); onCornerChanged(
-                                    onTrChange,
-                                    it
-                                )
-                                },
+                                onValueChange = { onTlChange(it); onTrChange(it) },
                                 onCommit = onCommit,
                             )
                         }
@@ -515,12 +502,7 @@ internal fun CornerRadiusControls(
                                 label = stringResource(R.string.appearance_corner_bottom),
                                 value = cornerBl,
                                 range = range,
-                                onValueChange = {
-                                    onCornerChanged(onBlChange, it); onCornerChanged(
-                                    onBrChange,
-                                    it
-                                )
-                                },
+                                onValueChange = { onBlChange(it); onBrChange(it) },
                                 onCommit = onCommit,
                             )
                         }
@@ -528,14 +510,14 @@ internal fun CornerRadiusControls(
 
                     CornerMode.Each -> {
                         MaterialCard(shape = groupedShape(isFirst = true)) {
-                            CornerSlider(stringResource(R.string.appearance_corner_tl),cornerTl, range, { onCornerChanged(onTlChange, it) }, onCommit)
+                            CornerSlider(stringResource(R.string.appearance_corner_tl),cornerTl, range, onTlChange, onCommit)
                         }
 
-                        MaterialCard { CornerSlider(stringResource(R.string.appearance_corner_tr), cornerTr, range, { onCornerChanged(onTrChange, it) }, onCommit) }
-                        MaterialCard { CornerSlider(stringResource(R.string.appearance_corner_bl), cornerBl, range, { onCornerChanged(onBlChange, it) }, onCommit) }
+                        MaterialCard { CornerSlider(stringResource(R.string.appearance_corner_tr), cornerTr, range, onTrChange, onCommit) }
+                        MaterialCard { CornerSlider(stringResource(R.string.appearance_corner_bl), cornerBl, range, onBlChange, onCommit) }
 
                         MaterialCard(shape = groupedShape(isLast = true)) {
-                            CornerSlider(stringResource(R.string.appearance_corner_br), cornerBr, range, { onCornerChanged(onBrChange, it) }, onCommit)
+                            CornerSlider(stringResource(R.string.appearance_corner_br), cornerBr, range, onBrChange, onCommit)
                         }
                     }
                 }
