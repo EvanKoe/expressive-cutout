@@ -1,9 +1,12 @@
 package com.ekoehler.expressivecutout.service
 
 import android.accessibilityservice.AccessibilityService
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.res.Configuration
+import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
+import androidx.core.content.getSystemService
 import com.ekoehler.expressivecutout.core.ForegroundAppBus
 import com.ekoehler.expressivecutout.events.MediaPlaybackMonitor
 import com.ekoehler.expressivecutout.events.SystemEventMonitor
@@ -42,12 +45,20 @@ class CutoutAccessibilityService : AccessibilityService() {
         _bound.value = true
     }
 
-    /** Notes which app is in front. Nothing here reads content from any other app. */
+    /**
+     * Notes which app is in front, ignoring windows that only draw over it (see [isOverlayWindow]).
+     * Nothing here reads content from any other app.
+     */
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val ev = event ?: return
         val pkg = ev.packageName?.toString()?.takeIf { it.isNotBlank() } ?: return
 
-        if (ev.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+        if (ev.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            return
+        }
+        val isKeyguardLocked = getSystemService<KeyguardManager>()?.isKeyguardLocked == true
+        val keyboard = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
+        if (!isOverlayWindow(pkg, isKeyguardLocked, keyboard)) {
             ForegroundAppBus.update(pkg)
         }
     }
@@ -97,6 +108,23 @@ class CutoutAccessibilityService : AccessibilityService() {
     }
 
     companion object {
+        /** Package that draws the volume popup and the notification shade, but also the lock screen. */
+        private const val SYSTEM_UI_PACKAGE = "com.android.systemui"
+
+        /**
+         * True when [pkg] only draws over the current app, like the volume popup or the keyboard, so
+         * the app underneath is still the one in front. The lock screen is SystemUI too, but does
+         * replace it.
+         *
+         * @param keyboard the flattened component name stored in [Settings.Secure.DEFAULT_INPUT_METHOD].
+         */
+        internal fun isOverlayWindow(pkg: String, isKeyguardLocked: Boolean, keyboard: String?): Boolean {
+            if (pkg == SYSTEM_UI_PACKAGE) {
+                return !isKeyguardLocked
+            }
+            return pkg == keyboard?.substringBefore('/')
+        }
+
         /**
          * The live service instance while bound, used by [performGlobal] to fire system-wide actions
          * for the expanded "center" shortcuts. Held statically (the service has no android:process, so
