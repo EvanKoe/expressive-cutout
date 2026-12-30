@@ -6,7 +6,7 @@ import { PillLink } from './PillLink';
 /** The top bar: brand on the left, project facts and the two main links on the right. */
 export function Header() {
   return (
-    <header className="sticky top-0 z-50 flex items-center justify-between gap-4 bg-[#fffd] px-5 py-7 backdrop-blur-[20px] sm:pl-[35px] sm:pr-[52px]">
+    <header className="sticky top-0 z-50 flex items-center justify-between gap-4 bg-surface-container-lowest/87 px-5 py-7 backdrop-blur-[20px] sm:pl-[35px] sm:pr-[52px]">
       {/* Brand */}
       <a href="/" className="flex items-center gap-7">
         <Logo className="size-12" />
