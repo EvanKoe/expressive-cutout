@@ -18,6 +18,18 @@ keeps a file readable top-to-bottom without cross-referencing.
 Formatting is expected to match the default IntelliJ/Android Studio Kotlin formatter
 (4-space indent, trailing commas on multi-line argument lists, imports not wildcarded).
 
+**An `if` statement is never a one-liner.** Always use braces, with the body on its own line,
+even for a single early `return`:
+
+```kotlin
+if (event == null) {
+    return
+}
+```
+
+This covers statements only. An `if` used as an expression may stay on one line
+(`val alpha = if (hidden) 0f else 1f`).
+
 ## 2. Project layout
 
 Source is grouped by **feature/responsibility**, not by Android component type:
