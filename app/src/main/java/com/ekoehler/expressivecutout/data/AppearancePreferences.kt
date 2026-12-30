@@ -49,6 +49,7 @@ data class AppearanceSettings(
     val showTimestamp: Boolean = DEFAULT_SHOW_TIMESTAMP,
     val showFullNotificationText: Boolean = DEFAULT_SHOW_FULL_NOTIFICATION_TEXT,
     val preferDynamicIconColor: Boolean = DEFAULT_PREFER_DYNAMIC_ICON_COLOR,
+    val progressBarIcon: ProgressBarIcon = DEFAULT_PROGRESS_BAR_ICON,
     val backgroundNormal: CutoutFill = DEFAULT_BACKGROUND_FILL,
     val backgroundExpanded: CutoutFill = DEFAULT_BACKGROUND_FILL,
     val sendButtonColor: CutoutColor? = DEFAULT_SEND_BUTTON_COLOR,
@@ -83,6 +84,7 @@ data class AppearanceSettings(
         const val DEFAULT_SHOW_TIMESTAMP = true
         const val DEFAULT_SHOW_FULL_NOTIFICATION_TEXT = true
         const val DEFAULT_PREFER_DYNAMIC_ICON_COLOR = false
+        val DEFAULT_PROGRESS_BAR_ICON = ProgressBarIcon.NOTIFICATION
 
         /** Match the pill's historical look: near-black fill, white stroke. */
         val DEFAULT_BACKGROUND_FILL: CutoutFill = CutoutFill.Solid(ColorSpec.Fixed(0xFF0A0A0A))
@@ -149,6 +151,9 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
             showTimestamp = prefs[SHOW_TIMESTAMP] ?: AppearanceSettings.DEFAULT_SHOW_TIMESTAMP,
             showFullNotificationText = prefs[SHOW_FULL_NOTIFICATION_TEXT] ?: AppearanceSettings.DEFAULT_SHOW_FULL_NOTIFICATION_TEXT,
             preferDynamicIconColor = prefs[PREFER_DYNAMIC_ICON_COLOR] ?: AppearanceSettings.DEFAULT_PREFER_DYNAMIC_ICON_COLOR,
+            progressBarIcon = ProgressBarIcon.entries.firstOrNull {
+                it.name == prefs[PROGRESS_BAR_ICON]
+            } ?: AppearanceSettings.DEFAULT_PROGRESS_BAR_ICON,
             // Fall back to the legacy single background colour so existing installs migrate into
             // both states, then to the built-in default.
             backgroundNormal = CutoutFill.deserialize(prefs[BACKGROUND_NORMAL] ?: prefs[BACKGROUND_COLOR])
@@ -205,6 +210,7 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
             put("showTimestamp", s.showTimestamp)
             put("showFullNotificationText", s.showFullNotificationText)
             put("preferDynamicIconColor", s.preferDynamicIconColor)
+            put("progressBarIcon", s.progressBarIcon.name)
             put("backgroundNormal", s.backgroundNormal.serialize())
             put("backgroundExpanded", s.backgroundExpanded.serialize())
             put("sendButtonColor", s.sendButtonColor?.serialize() ?: JSONObject.NULL)
@@ -261,6 +267,10 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
             if (obj.has("showTimestamp")) it[SHOW_TIMESTAMP] = obj.getBoolean("showTimestamp")
             if (obj.has("showFullNotificationText")) it[SHOW_FULL_NOTIFICATION_TEXT] = obj.getBoolean("showFullNotificationText")
             if (obj.has("preferDynamicIconColor")) it[PREFER_DYNAMIC_ICON_COLOR] = obj.getBoolean("preferDynamicIconColor")
+            if (obj.has("progressBarIcon")) {
+                ProgressBarIcon.entries.firstOrNull { icon -> icon.name == obj.optString("progressBarIcon") }
+                    ?.let { icon -> it[PROGRESS_BAR_ICON] = icon.name }
+            }
             if (obj.has("backgroundNormal") && !obj.isNull("backgroundNormal")) {
                 CutoutFill.deserialize(obj.optString("backgroundNormal"))?.let { f -> it[BACKGROUND_NORMAL] = f.serialize() }
             }
@@ -410,6 +420,10 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
         it[PREFER_DYNAMIC_ICON_COLOR] = enabled
     }
 
+    suspend fun setProgressBarIcon(icon: ProgressBarIcon) = context.appearanceDataStore.edit {
+        it[PROGRESS_BAR_ICON] = icon.name
+    }
+
     suspend fun setBackgroundNormal(fill: CutoutFill) = context.appearanceDataStore.edit {
         it[BACKGROUND_NORMAL] = fill.serialize()
     }
@@ -532,6 +546,7 @@ class AppearancePreferences(private val context: Context) : JsonSerializable {
         val SHOW_TIMESTAMP = booleanPreferencesKey("show_timestamp")
         val SHOW_FULL_NOTIFICATION_TEXT = booleanPreferencesKey("show_full_notification_text")
         val PREFER_DYNAMIC_ICON_COLOR = booleanPreferencesKey("prefer_dynamic_icon_color")
+        val PROGRESS_BAR_ICON = stringPreferencesKey("progress_bar_icon")
         /**
          * Legacy single-colour key, still read to migrate existing installs into the two new keys.
          */
