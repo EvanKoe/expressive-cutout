@@ -3,8 +3,10 @@ name: Build
 on:
   push:
     branches: [main, dev]
+    paths-ignore: ['website/**']
   pull_request:
     branches: [main, dev]
+    paths-ignore: ['website/**']
   workflow_dispatch:
 
 concurrency:

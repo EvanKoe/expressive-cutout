@@ -1,0 +1,64 @@
+@import '@fontsource-variable/roboto-flex/wdth.css';
+@import '@fontsource-variable/montserrat/wght.css';
+@import '@fontsource/bebas-neue/latin-400.css';
+@import 'tailwindcss';
+
+@theme {
+  /* Drop Tailwind's default palette so only the Material roles below can be used */
+  --color-*: initial;
+
+  --color-primary: #6750a4;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #eaddff;
+  --color-primary-fixed-dim: #d0bcff;
+  --color-on-primary-container: #4f378a;
+  --color-on-primary-fixed: #21005d;
+  --color-secondary-container: #e8def8;
+  --color-secondary-fixed-dim: #ccc2dc;
+  --color-surface: #fef7ff;
+  --color-surface-dim: #ded8e1;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #f7f2fa;
+  --color-surface-container-high: #ece6f0;
+  --color-on-surface: #1d1b20;
+  --color-on-surface-variant: #49454f;
+
+  --font-sans: 'Montserrat Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-poster: 'Bebas Neue', Impact, sans-serif;
+
+  --ease-expressive: cubic-bezier(0.34, 0.8, 0.34, 1);
+}
+
+/* Titles: Roboto Flex pushed to its widest width (151%) */
+@utility font-title {
+  font-family: 'Roboto Flex Variable', ui-sans-serif, system-ui, sans-serif;
+  font-stretch: 151%;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--color-surface-container-lowest);
+    color: var(--color-on-surface);
+    font-family: var(--font-sans);
+  }
+
+  a:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 3px;
+  }
+
+  /* The primary ring is too faint on the dark footer */
+  footer a:focus-visible {
+    outline-color: var(--color-primary-container);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}

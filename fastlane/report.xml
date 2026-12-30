@@ -5,17 +5,37 @@
     
     
       
-      <testcase classname="fastlane.lanes" name="0: default_platform" time="0.0351651">
+      <testcase classname="fastlane.lanes" name="0: default_platform" time="0.0144054">
         
       </testcase>
     
       
-      <testcase classname="fastlane.lanes" name="1: shell command" time="2.335261">
+      <testcase classname="fastlane.lanes" name="1: shell command" time="1.6062816">
         
       </testcase>
     
       
-      <testcase classname="fastlane.lanes" name="2: git_tag_exists" time="0.1436339">
+      <testcase classname="fastlane.lanes" name="2: git_tag_exists" time="0.0693734">
+        
+      </testcase>
+    
+      
+      <testcase classname="fastlane.lanes" name="3: last_git_tag" time="0.1252699">
+        
+      </testcase>
+    
+      
+      <testcase classname="fastlane.lanes" name="4: shell command" time="0.0591702">
+        
+      </testcase>
+    
+      
+      <testcase classname="fastlane.lanes" name="5: Switch to android build lane" time="0.0007824">
+        
+      </testcase>
+    
+      
+      <testcase classname="fastlane.lanes" name="6: assembleRelease" time="28.7721135">
         
       </testcase>
     

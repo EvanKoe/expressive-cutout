@@ -15,6 +15,9 @@ the maintainer is new to Kotlin, so code that is hard to read is code that can't
   `events/`, `notifications/`, `overlay/`, `permissions/`, `service/`, `swe/`, `system/`, `ui/`.
 - Dependencies live once in `gradle/libs.versions.toml` and are referenced as `libs.*`.
   Never hardcode a version in `build.gradle.kts`.
+- `website/` holds the showcase website (Astro + React, TypeScript), outside the Gradle build.
+  The Kotlin rules in this file — KDoc, comments, code conventions, `./gradlew assembleDebug` —
+  do not apply there. The privacy and Git rules still do.
 
 ## Build and verify
 
