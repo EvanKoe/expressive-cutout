@@ -1,0 +1,44 @@
+---
+import Base from '../layouts/Base.astro';
+import { Features } from '../components/Features';
+import { Footer } from '../components/Footer';
+import { Header } from '../components/Header';
+import { Hero } from '../components/Hero';
+import { Permissions } from '../components/Permissions';
+import { Privacy } from '../components/Privacy';
+import { Themes } from '../components/Themes';
+import { phoneImage } from '../lib/phoneImage';
+
+import heroCall from '../assets/screenshots/hero-call.png';
+import heroMusic from '../assets/screenshots/hero-music.png';
+import featuresProfile from '../assets/screenshots/features-profile.png';
+import themeOrange from '../assets/screenshots/theme-orange.png';
+import themePurple from '../assets/screenshots/theme-purple.png';
+import themePink from '../assets/screenshots/theme-pink.png';
+
+const heroPhones = await Promise.all([
+  phoneImage(heroCall, 'The island showing an ongoing call with a hang-up button'),
+  phoneImage(heroMusic, 'The island expanded into a music player with playback controls'),
+]);
+const featuresPhone = await phoneImage(featuresProfile, 'The Expressive Cutout app on its profile tab');
+const themePhones = await Promise.all([
+  phoneImage(themeOrange, 'The app in an orange Material You palette'),
+  phoneImage(themePurple, 'The app settings in a purple Material You palette'),
+  phoneImage(themePink, 'The app settings in a pink Material You palette'),
+]);
+---
+
+<Base>
+  <!-- No client:* directive on purpose: every component renders to HTML at build time and ships no JavaScript -->
+  <div class="isolate overflow-x-clip">
+    <Header />
+    <main>
+      <Hero phones={heroPhones} />
+      <Features phone={featuresPhone} />
+      <Themes phones={themePhones} />
+      <Privacy />
+      <Permissions />
+    </main>
+    <Footer />
+  </div>
+</Base>
