@@ -8,7 +8,7 @@ export function Header() {
   return (
     <header className="sticky top-0 z-50 flex items-center justify-between gap-4 bg-surface-container-lowest/87 px-5 py-7 backdrop-blur-[20px] sm:pl-[35px] sm:pr-[52px]">
       {/* Brand */}
-      <a href="/" className="flex items-center gap-7">
+      <a href={import.meta.env.BASE_URL} className="flex items-center gap-7">
         <Logo className="size-12" />
         <span className="font-title text-[22px] font-medium text-on-surface max-sm:sr-only">{SITE.name}</span>
       </a>

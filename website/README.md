@@ -22,5 +22,8 @@ npm run preview  # serve dist/ locally
 
 ## Deployment
 
-Vercel, with **Root Directory** set to `website` and the production branch set to `dev`.
-`vercel.json` skips the deployment when a commit changes nothing under `website/`.
+GitHub Pages, at <https://evankoe.github.io/expressive-cutout/>. `.github/workflows/website.yml`
+builds and publishes the site when a push to `dev` changes `website/`.
+
+The site lives under `/expressive-cutout/`, so prefix links to local files with
+`import.meta.env.BASE_URL` instead of starting them with `/`.
