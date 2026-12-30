@@ -13,7 +13,7 @@ export function Features({ phone }: FeaturesProps) {
   return (
     <section id="features" className="mx-auto flex max-w-[1042px] flex-col items-center gap-12 px-5 lg:flex-row lg:items-start lg:justify-end lg:gap-[87px]">
       {/* App screenshot */}
-      <PhoneFrame image={phone} className="w-[min(70vw,293px)] !aspect-[293/612] lg:mt-[17px]" />
+      <PhoneFrame image={phone} className="w-[min(70vw,293px)] lg:mt-[17px]" />
 
       {/* Feature list */}
       <div className="w-full max-w-[502px]">
