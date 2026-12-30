@@ -3500,7 +3500,9 @@ class IslandOverlayController(private val context: Context) {
                 val active = samsungStack.value.activeEntry
                 if (active != null && active.slotKey == slotKey) {
                     forcedExpanded.value = if (isNoExpandLandscape) false else null
-                    expanded = autoExpand
+                    if (currentEvent.value?.id != active.event.id) {
+                        expanded = autoExpand
+                    }
                     currentSystemEventType = active.systemEventType
                     currentDeadlineMs = active.deadlineMs
                     dismissJob?.cancel()
