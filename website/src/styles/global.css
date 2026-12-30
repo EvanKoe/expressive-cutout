@@ -10,18 +10,23 @@
   --color-primary: #6750a4;
   --color-on-primary: #ffffff;
   --color-primary-container: #eaddff;
+  --color-primary-fixed-dim: #d0bcff;
   --color-on-primary-container: #4f378a;
   --color-on-primary-fixed: #21005d;
   --color-secondary-container: #e8def8;
   --color-secondary-fixed-dim: #ccc2dc;
   --color-surface: #fef7ff;
+  --color-surface-dim: #ded8e1;
   --color-surface-container-lowest: #ffffff;
   --color-surface-container-low: #f7f2fa;
+  --color-surface-container-high: #ece6f0;
   --color-on-surface: #1d1b20;
   --color-on-surface-variant: #49454f;
 
   --font-sans: 'Montserrat Variable', ui-sans-serif, system-ui, sans-serif;
   --font-poster: 'Bebas Neue', Impact, sans-serif;
+
+  --ease-expressive: cubic-bezier(0.34, 0.8, 0.34, 1);
 }
 
 /* Titles: Roboto Flex pushed to its widest width (151%) */
