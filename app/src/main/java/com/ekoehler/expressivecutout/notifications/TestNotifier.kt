@@ -368,7 +368,7 @@ object TestNotifier {
                 val contentIntent = if (isDone) downloadsIntent(appContext) else null
 
                 val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
-                    .setSmallIcon(R.drawable.ic_stat_island)
+                    .setSmallIcon(R.drawable.ic_stat_download)
                     .setContentTitle(displayTitle)
                     .setContentText(displayText)
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -395,7 +395,7 @@ object TestNotifier {
                         text = displayText,
                         key = PROGRESS_KEY,
                         contentIntent = contentIntent,
-                        smallIcon = Icon.createWithResource(appContext, R.drawable.ic_stat_island),
+                        smallIcon = Icon.createWithResource(appContext, R.drawable.ic_stat_download),
                         progressData = ProgressData(
                             max = PROGRESS_MAX,
                             current = current,

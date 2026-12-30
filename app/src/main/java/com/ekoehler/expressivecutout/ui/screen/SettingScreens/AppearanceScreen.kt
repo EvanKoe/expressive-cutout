@@ -85,6 +85,7 @@ import com.ekoehler.expressivecutout.core.IslandPreviewBus
 import com.ekoehler.expressivecutout.data.AppearanceSettings
 import com.ekoehler.expressivecutout.data.CutoutColor
 import com.ekoehler.expressivecutout.data.DynamicRole
+import com.ekoehler.expressivecutout.data.ProgressBarIcon
 import com.ekoehler.expressivecutout.overlay.IslandEvent
 import com.ekoehler.expressivecutout.overlay.IslandIcon
 import com.ekoehler.expressivecutout.overlay.resolve
@@ -93,7 +94,9 @@ import com.ekoehler.expressivecutout.ui.components.ColorPickerCard
 import com.ekoehler.expressivecutout.ui.components.DEFAULT_PRESET_COLORS
 import com.ekoehler.expressivecutout.ui.components.MaterialCard
 import com.ekoehler.expressivecutout.ui.components.NavigationCard
+import com.ekoehler.expressivecutout.ui.components.OptionSelectionCard
 import com.ekoehler.expressivecutout.ui.components.PageTitle
+import com.ekoehler.expressivecutout.ui.components.SelectableOption
 import com.ekoehler.expressivecutout.ui.components.groupedShape
 import kotlin.math.roundToInt
 
@@ -208,6 +211,27 @@ internal fun AppearanceScreen(
             description = stringResource(R.string.appearance_prefer_dynamic_icon_color_desc),
             checked = appearance.preferDynamicIconColor,
             onCheckedChange = viewModel::setPreferDynamicIconColor,
+        )
+
+        // Progress bar icon selector
+        OptionSelectionCard(
+            title = stringResource(R.string.appearance_progress_bar_icon_title),
+            options = listOf(
+                SelectableOption(
+                    value = ProgressBarIcon.NOTIFICATION,
+                    title = stringResource(R.string.appearance_progress_bar_icon_notification),
+                    description = stringResource(R.string.appearance_progress_bar_icon_notification_desc),
+                ),
+                SelectableOption(
+                    value = ProgressBarIcon.APP,
+                    title = stringResource(R.string.appearance_progress_bar_icon_app),
+                    description = stringResource(R.string.appearance_progress_bar_icon_app_desc),
+                ),
+            ),
+            selectedValue = appearance.progressBarIcon,
+            onSelectionChange = viewModel::setProgressBarIcon,
+            isFirst = false,
+            isLast = false,
         )
 
         // Show timestamp toggle

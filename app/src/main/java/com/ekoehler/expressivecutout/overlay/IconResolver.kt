@@ -22,6 +22,7 @@ import com.ekoehler.expressivecutout.data.DynamicRole
 import com.ekoehler.expressivecutout.data.IconSource
 import com.ekoehler.expressivecutout.data.MusicTileSettings
 import com.ekoehler.expressivecutout.data.PhoneTileSettings
+import com.ekoehler.expressivecutout.data.ProgressBarIcon
 import com.ekoehler.expressivecutout.data.TimerTileSettings
 import com.ekoehler.expressivecutout.system.LocalizedStrings
 import java.util.concurrent.atomic.AtomicLong
@@ -72,9 +73,9 @@ fun SystemEventType.animationLoopsByDefault(): Boolean =
 /**
  * Turns a source-agnostic [CutoutSignal] into a renderable [IslandEvent], applying the user's icon
  * overrides and rasterising whatever art the signal carried. This is the one place that loads
- * drawables and reads the content resolver, so all the "impure" resolution lives here. It
- * deliberately asks the package manager nothing about other apps: everything shown comes from the
- * notification or media session itself, so the app needs no package-visibility declaration.
+ * drawables and reads the content resolver, so all the "impure" resolution lives here. Launcher
+ * icons come from the package manager, which hides some packages from us, so every use of one needs
+ * a fallback.
  */
 class IconResolver(private val context: Context) {
 
@@ -144,7 +145,9 @@ class IconResolver(private val context: Context) {
         dynamicEventColorOpacity: Float,
         appearance: AppearanceSettings,
     ): IslandEvent {
-        val icon = signal.notificationIcon(appearance.preferDynamicIconColor)
+        val showAppIcon = signal.progressData != null && appearance.progressBarIcon == ProgressBarIcon.APP
+        val icon = (if (showAppIcon) appIcon(packageName, appearance.preferDynamicIconColor) else null)
+            ?: signal.notificationIcon(appearance.preferDynamicIconColor)
             ?: IslandIcon.Vector(Icons.Rounded.Notifications)
 
         val title = signal.title?.takeIf { it.isNotBlank() }
@@ -190,7 +193,8 @@ class IconResolver(private val context: Context) {
      * Resolves the display icon for a notification. The notification's own artwork always wins over
      * the posting app's launcher icon, which is only the fallback for a notification that carries
      * neither a large icon nor a small glyph. [preferDynamicColor] then decides the flavour of each
-     * step rather than whether the app icon comes first.
+     * step rather than whether the app icon comes first. [ProgressBarIcon.APP] is handled by the
+     * caller, which tries [appIcon] before coming here.
      *
      * When [preferDynamicColor] is true, tintable monochrome art is preferred:
      * 1. The notification's small status-bar glyph, tinted with dynamic/accent color.
@@ -203,25 +207,31 @@ class IconResolver(private val context: Context) {
      * 3. The app's full-color launcher icon from the package manager.
      */
     private fun CutoutSignal.Notification.notificationIcon(preferDynamicColor: Boolean): IslandIcon? {
-        val appDrawable = runCatching { context.packageManager.getApplicationIcon(packageName) }.getOrNull()
         if (preferDynamicColor) {
             smallIcon?.loadImageBitmapOrNull(context)?.let { return IslandIcon.Raster(it, tint = true) }
-            val monochrome = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                (appDrawable as? AdaptiveIconDrawable)?.monochrome
-            } else {
-                null
-            }
-            if (monochrome != null) {
-                return IslandIcon.Raster(monochrome.toImageBitmap(), tint = true)
-            }
-            appDrawable?.let { return IslandIcon.Raster(it.toImageBitmap(), tint = false) }
+            appIcon(packageName, preferDynamicColor)?.let { return it }
             largeIcon?.loadImageBitmapOrNull(context)?.let { return IslandIcon.Raster(it, tint = false) }
         } else {
             largeIcon?.loadImageBitmapOrNull(context)?.let { return IslandIcon.Raster(it, tint = false) }
             smallIcon?.loadImageBitmapOrNull(context)?.let { return IslandIcon.Raster(it, tint = true) }
-            appDrawable?.let { return IslandIcon.Raster(it.toImageBitmap(), tint = false) }
+            appIcon(packageName, preferDynamicColor)?.let { return it }
         }
         return null
+    }
+
+    /**
+     * The launcher icon of [packageName], or null when the package manager won't give it to us. With
+     * [preferDynamicColor] it is the icon's monochrome layer (Android 13+) when the app ships one,
+     * otherwise the full-colour icon.
+     */
+    private fun appIcon(packageName: String, preferDynamicColor: Boolean): IslandIcon? {
+        val drawable = runCatching { context.packageManager.getApplicationIcon(packageName) }.getOrNull()
+            ?: return null
+        if (preferDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            (drawable as? AdaptiveIconDrawable)?.monochrome
+                ?.let { return IslandIcon.Raster(it.toImageBitmap(), tint = true) }
+        }
+        return IslandIcon.Raster(drawable.toImageBitmap(), tint = false)
     }
 
     /**
