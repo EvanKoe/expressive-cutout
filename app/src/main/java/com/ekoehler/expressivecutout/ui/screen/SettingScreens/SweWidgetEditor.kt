@@ -96,7 +96,7 @@ private val PreviewWifi = WifiStatus(level = 3)
 private val PreviewCell = CellStatus(level = 3, label = "5G")
 
 /** The live values the preview widgets draw and are sized from. */
-private val PreviewData = SweData(PreviewCounts, PreviewBattery, PreviewWifi, PreviewCell)
+private val PreviewData = SweData(PreviewCounts, PreviewBattery, PreviewWifi, PreviewCell, totalBps = 12_288_000L, hasInternet = true)
 
 /**
  * The resting pill's widget editor: one block per side listing its widgets in order with

@@ -14,4 +14,16 @@ data class SweData(
     val battery: BatteryStatus?,
     val wifi: WifiStatus?,
     val cell: CellStatus?,
+        /**
+     * Combined upload + download speed in bytes per second, as last reported by
+     * [com.ekoehler.expressivecutout.events.SpeedBus]. Zero when no reading has arrived yet,
+     * which a widget can tell apart from "connected but idle" by checking [hasInternet].
+     */
+    val totalBps: Long = 0L,
+    /**
+     * Whether the device currently has a working connection. Drives
+     * [com.ekoehler.expressivecutout.swe.widgets.SpeedWidget.isVisible]: with no connection the
+     * speed has nothing to report, so the widget takes no room on the pill.
+     */
+    val hasInternet: Boolean = false,
 )

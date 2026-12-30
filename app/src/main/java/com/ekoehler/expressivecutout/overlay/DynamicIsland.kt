@@ -205,6 +205,7 @@ import com.ekoehler.expressivecutout.data.asHiddenEmptyCutout
 import com.ekoehler.expressivecutout.data.BehaviourSettings
 import com.ekoehler.expressivecutout.events.BatteryStatus
 import com.ekoehler.expressivecutout.events.CellStatus
+import com.ekoehler.expressivecutout.events.SpeedBus
 import com.ekoehler.expressivecutout.events.WifiStatus
 import com.ekoehler.expressivecutout.data.GestureAction
 import com.ekoehler.expressivecutout.data.IconSource
@@ -601,6 +602,7 @@ fun DynamicIsland(
     val confirmingSent = sentReply != null
     val isCall = shownEvent?.call != null
     val liveCall by OnCallBus.state.collectAsStateWithLifecycle()
+    val speed by SpeedBus.status.collectAsStateWithLifecycle()
     val callIncoming = isCall && liveCall?.ongoing == false
     // A ringing call owns its own layout and never expands; a connected one opens into the call controls.
     val isNormalOnly = callIncoming || shownEvent?.normalOnly == true
@@ -744,13 +746,13 @@ fun DynamicIsland(
     val emptyDotsLeftDp = if (permissionDotsOnLeft) emptyDotRoomDp else 0f
     val emptyDotsRightDp = if (permissionDotsOnLeft) 0f else emptyDotRoomDp
 
-    val emptyPillCutout = remember(collapsed, emptyInfo, unreadCounts, battery != null, wifi != null, cell != null, displayWidthDp, density, cameraRightEdgeDp, isStickToCamera, emptyDotsLeftDp, emptyDotsRightDp, showEmptyCutout, hiddenEmptyWidthPercent) {
+    val emptyPillCutout = remember(collapsed, emptyInfo, unreadCounts, battery != null, wifi != null, cell != null, speed?.hasInternet, displayWidthDp, density, cameraRightEdgeDp, isStickToCamera, emptyDotsLeftDp, emptyDotsRightDp, showEmptyCutout, hiddenEmptyWidthPercent) {
         if (isStickToCamera) {
             collapsed
         } else if (!showEmptyCutout) {
             collapsed.asHiddenEmptyCutout(hiddenEmptyWidthPercent)
         } else {
-            val sweData = SweData(unreadCounts, battery, wifi, cell)
+            val sweData = SweData(unreadCounts, battery, wifi, cell, speed?.bytesPerSecond ?: 0L, speed?.hasInternet ?: false)
             val (left, right) = emptyPillSideWidthsDp(
                 emptyInfo, collapsed.heightDp, density, sweData, emptyDotsLeftDp, emptyDotsRightDp,
                 emptyInfoSideRoomDp(displayWidthDp, cameraRightEdgeDp),
@@ -1376,7 +1378,7 @@ fun DynamicIsland(
                                 EmptyPillInfoContent(
                                     emptyInfo,
                                     collapsed.heightDp,
-                                    SweData(unreadCounts, battery, wifi, cell),
+                                    SweData(unreadCounts, battery, wifi, cell, speed?.bytesPerSecond ?: 0L, speed?.hasInternet ?: false),
                                     emptyDotsLeftDp,
                                     emptyDotsRightDp,
                                     sideRoomDp = emptyInfoSideRoomDp(displayWidthDp, cameraRightEdgeDp),

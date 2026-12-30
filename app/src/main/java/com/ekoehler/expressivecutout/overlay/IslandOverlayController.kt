@@ -70,6 +70,7 @@ import com.ekoehler.expressivecutout.data.emptyInfoSideRoomDp
 import com.ekoehler.expressivecutout.data.asHiddenEmptyCutout
 import com.ekoehler.expressivecutout.events.BatteryBus
 import com.ekoehler.expressivecutout.events.CellBus
+import com.ekoehler.expressivecutout.events.SpeedBus
 import com.ekoehler.expressivecutout.events.WifiBus
 import com.ekoehler.expressivecutout.data.DynamicTilePreferences
 import com.ekoehler.expressivecutout.data.EventPreferences
@@ -414,6 +415,7 @@ class IslandOverlayController(private val context: Context) {
         observeEventColors()
         observeHotspotCard()
         HotspotClients.start(scope)
+        SpeedBus.start(scope, context)
         observeEventDynamicColor()
         observeEventDynamicColorRole()
         observeEventDynamicColorOpacity()
@@ -454,6 +456,7 @@ class IslandOverlayController(private val context: Context) {
         removeOverlay()
         lifecycleOwner.onDestroy()
         HotspotClients.stop()
+        SpeedBus.stop()
         scope.cancel()
     }
 
@@ -1097,6 +1100,10 @@ class IslandOverlayController(private val context: Context) {
                 BatteryBus.status.map { it != null },
                 WifiBus.status.map { it != null },
                 CellBus.status.map { it != null },
+                // Only the connection's presence changes the pill's width, not the speed
+                // itself: the widget is sized for its worst case, so a per-second tick
+                // would re-size the window for nothing.
+                SpeedBus.status.map { it?.hasInternet == true },
             ) { it.toList() }
                 .distinctUntilChanged()
                 .collect { syncWindowSize() }
@@ -1117,6 +1124,8 @@ class IslandOverlayController(private val context: Context) {
             BatteryBus.status.value,
             WifiBus.status.value,
             CellBus.status.value,
+            SpeedBus.status.value?.bytesPerSecond ?: 0L,
+            SpeedBus.status.value?.hasInternet ?: false,
         )
         val dotsEnabled = permissionDotEnabledState.value || PermissionDotPreviewBus.active.value
         val dotRoomDp = if (dotsEnabled) {

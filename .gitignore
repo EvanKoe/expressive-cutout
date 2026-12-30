@@ -28,3 +28,4 @@ google-services.json
 .opencode/
 ExpressiveCutout-v*.apk
 fastlane/.env
+.platform

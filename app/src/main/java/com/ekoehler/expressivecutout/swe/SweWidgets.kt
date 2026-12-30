@@ -11,6 +11,7 @@ import com.ekoehler.expressivecutout.swe.widgets.CustomTextWidget
 import com.ekoehler.expressivecutout.swe.widgets.NetworkWidget
 import com.ekoehler.expressivecutout.swe.widgets.SoundModeWidget
 import com.ekoehler.expressivecutout.swe.widgets.SpacerWidget
+import com.ekoehler.expressivecutout.swe.widgets.SpeedWidget
 import com.ekoehler.expressivecutout.swe.widgets.UnreadWidget
 import com.ekoehler.expressivecutout.swe.widgets.WifiWidget
 import org.json.JSONArray
@@ -24,7 +25,7 @@ import java.util.UUID
 object SweWidgets {
     /** Every widget kind, in add-sheet order. Tags must be unique. */
     val all: List<SweWidgetType> = listOf(ClockWidget, UnreadWidget, BatteryWidget,
-        SoundModeWidget, WifiWidget, NetworkWidget, CustomTextWidget, SpacerWidget)
+        SoundModeWidget, WifiWidget, NetworkWidget, SpeedWidget, SpacerWidget)
 
     private const val TYPE = "type"
     private const val ID = "id"
