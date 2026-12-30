@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.5.0-beta",
+    "description": "Apple and Samsung styles, notification cooldown and Spanish",
+    "features": [
+      "Apple Dynamic Island behaviour: live activities ranked by priority, tap to open the app and long-press to expand. Pick it or the original settings in Behaviour",
+      "Amap live navigation: driving, walking and cycling directions on the cutout, with an option to hide them while Amap is open",
+      "Original Samsung island style: a Now Bar look with squircle icons and side arcs",
+      "Notification cooldown per app: set how long an app has to wait before its next notification pops the cutout again",
+      "Progress bar icon: show the notification's own icon or the icon of the app that sent it",
+      "Background and text colours for the connected devices of the hotspot system event",
+      "Spanish translation"
+    ],
+    "bugfixes": []
+  },
+  {
     "version": "0.4.2-beta",
     "description": "Content colours, new SWE widgets and translations",
     "features": [
