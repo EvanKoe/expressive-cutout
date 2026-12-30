@@ -12,9 +12,10 @@ import org.junit.Test
 class ExpandedMediaHeightTest {
 
     @Test
-    fun `media height matches the expanded card the tile was laid out against`() {
+    fun `media height is the default expanded card plus its extra breathing room`() {
+        // Literal because MEDIA_EXPANDED_EXTRA_HEIGHT_DP is private to DynamicIsland.kt
         assertEquals(
-            IslandLayout.DEFAULT_EXPANDED.heightDp,
+            IslandLayout.DEFAULT_EXPANDED.heightDp + 40,
             mediaExpandedBaseHeightDp(IslandDimensions.DEFAULT_TOP_MARGIN_DP),
         )
     }
