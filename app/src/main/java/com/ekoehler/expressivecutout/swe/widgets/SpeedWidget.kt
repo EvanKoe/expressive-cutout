@@ -106,8 +106,6 @@ data class SpeedWidget(
 
     @Composable
     override fun Content(data: SweData, heightDp: Int) {
-        // The widget fades out when isVisible turns false; remember the last real reading so the
-        // fade shows the speed it was showing, not a flicker of 0.0 KB/s as the bus clears it.
         var lastBps by remember { mutableStateOf(data.totalBps) }
         if (data.hasInternet) lastBps = data.totalBps
 
