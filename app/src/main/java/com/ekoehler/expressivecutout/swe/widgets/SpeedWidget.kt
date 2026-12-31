@@ -122,11 +122,13 @@ data class SpeedWidget(
         SweBackground(fill = fill, width = widthDp.dp, heightDp = heightDp) {
             Text(
                 text = formatSpeed(lastBps),
-                // Filling the widget and aligning to the end anchors the unit to the trailing
-                // edge: "9.9 KB/s" and "10.0 KB/s" leave the "KB/s" in exactly the same place,
-                // so only the digits move. Tabular figures (tnum) keep the digits themselves
-                // steady across updates.
-                modifier = Modifier.fillMaxWidth(),
+                modifier = if (fill != null) {
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = (heightDp * BACKGROUND_PADDING_FRACTION).dp)
+                } else {
+                    Modifier.fillMaxWidth()
+                },
                 color = color?.resolve() ?: fill?.let { inkOn(it) } ?: LocalContentColor.current,
                 fontSize = with(density) { fontDp(heightDp).dp.toSp() },
                 fontFamily = family,
